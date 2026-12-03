@@ -3034,7 +3034,7 @@ const COVER_RESOLVER_VERSION='2';
 */
 let CATALOG = [];
 let catalogLoaded = false;
-const catalogReady = fetch('/catalog-ce2bc7c01079.json?v=20261110-stats-fix-1', { cache: 'no-cache' })
+const catalogReady = fetch('/catalog-ce2bc7c01079.json?v=20261203-shoujo', { cache: 'no-cache' })
   .then(response => {
     if (!response.ok) throw new Error('HTTP ' + response.status);
     return response.json();
@@ -6111,7 +6111,7 @@ document.getElementById('exportTop10Image')?.addEventListener('click',async()=>{
     const catalogMeta=new Map();
     const catalogMetaByTitle=new Map();
     const catalogMetaBySagaId=new Map();
-    const mainCategories=['Romcom','Shonen','Seinen','Romance','Militar','Mecha','Idol','Deportes','Ecchi','Drama','Comedia','Infantil','Isekai','Casi H','Slice of Life'];
+    const mainCategories=['Romcom','Shonen','Seinen','Romance','Militar','Mecha','Idol','Deportes','Ecchi','Drama','Comedia','Infantil','Isekai','Casi H','Slice of Life','Shoujo'];
     const mergeMeta=(target,item)=>{
       if(item.mainGenre && !target.mainGenre) target.mainGenre=String(item.mainGenre).trim();
       for(const g of (Array.isArray(item.genres)?item.genres:[])){
@@ -12573,7 +12573,7 @@ function scoredCatalog(){
  }
  return result;
 }
-const MRM_MAIN_GENRES=['Romcom','Shonen','Seinen','Romance','Militar','Mecha','Idol','Deportes','Ecchi','Drama','Comedia','Infantil','Isekai','Casi H','Slice of Life'];
+const MRM_MAIN_GENRES=['Romcom','Shonen','Seinen','Romance','Militar','Mecha','Idol','Deportes','Ecchi','Drama','Comedia','Infantil','Isekai','Casi H','Slice of Life','Shoujo'];
 function mrmMainGenre(c){const g=String(c?.mainGenre||'').trim();return MRM_MAIN_GENRES.find(x=>x.toLocaleLowerCase('es')===g.toLocaleLowerCase('es'))||'';}
 function mrmSagaGroups(rows){
  const list=Array.isArray(rows)?rows:[];if(!list.length)return [];
