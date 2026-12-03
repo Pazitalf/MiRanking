@@ -6,3 +6,14 @@
 - [MiRanking](https://miranking.com.ar/): Aplicación principal para consultar el catálogo y gestionar tu ranking personal.
 - [Catálogo de anime](https://miranking.com.ar/catalog-ce2bc7c01079.json): Catálogo público de anime utilizado por la aplicación.
 - [Manifiesto de descubrimiento de capacidades de IA](https://miranking.com.ar/ai-catalog.json): Manifiesto JSON para el descubrimiento automatizado de recursos.
+
+## Guías y catálogo
+- [Cómo funciona MiRanking](https://miranking.com.ar/como-funciona.html): Secciones, listas y almacenamiento.
+- [Sistema de puntuación](https://miranking.com.ar/puntuacion.html): Escala y reglas de cálculo verificadas en el código.
+- [Géneros y sagas](https://miranking.com.ar/generos-y-sagas.html): Taxonomía y agrupamiento del catálogo.
+- [Catálogo de anime](https://miranking.com.ar/catalogo.html): Búsqueda y filtros de los registros disponibles.
+- [Sobre MiRanking](https://miranking.com.ar/sobre-miranking.html): Propósito y alcance del proyecto.
+- [Política de privacidad](https://miranking.com.ar/privacidad.html): Datos, almacenamiento, proveedores y publicidad.
+- [Términos y condiciones](https://miranking.com.ar/terminos.html): Condiciones de uso y contenido de usuarios.
+- [Contacto y derechos de autor](https://miranking.com.ar/contacto.html): Consultas, reportes y solicitudes de revisión.
+

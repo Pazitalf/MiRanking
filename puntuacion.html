@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sistema de puntuación | MiRanking</title>
+<meta name="description" content="Escala, puntuaciones de episodios y temporadas, cálculo de sagas y tratamiento de notas sin puntuar en MiRanking.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://miranking.com.ar/puntuacion.html">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_AR">
+<meta property="og:title" content="Sistema de puntuación | MiRanking">
+<meta property="og:description" content="Escala, puntuaciones de episodios y temporadas, cálculo de sagas y tratamiento de notas sin puntuar en MiRanking.">
+<meta property="og:url" content="https://miranking.com.ar/puntuacion.html">
+<link rel="stylesheet" href="/info.css">
+</head>
+<body>
+<header class="site-head"><a class="brand" href="/" aria-label="MiRanking, ir a la aplicación">MiRanking</a><nav class="site-nav" aria-label="Guías"><a href="/como-funciona.html">Cómo funciona</a><a href="/puntuacion.html">Puntuación</a><a href="/generos-y-sagas.html">Géneros y sagas</a><a href="/catalogo.html">Catálogo</a><a href="/sobre-miranking.html">Sobre MiRanking</a></nav></header>
+<main class="wrap"><p class="crumb"><a href="/">Inicio</a> / Sistema de puntuación</p><article><h1>Sistema de puntuación de MiRanking</h1><p class="lead">Las notas representan el criterio de cada usuario. La aplicación permite puntuar entre 1 y 100 y combina las notas de episodios o temporadas siguiendo las reglas descritas aquí.</p><h2>Qué significa la nota</h2><p>La escala disponible es de 1 a 100. MiRanking no exige una rúbrica editorial ni asigna una nota crítica: cada persona elige el valor que refleja su opinión. Una puntuación 0 se trata como “sin puntuar” y no participa en los promedios.</p><h2>Promedio ponderado</h2><p>Para combinar varias notas positivas, el código calcula primero su media simple μ. Después asigna a cada valor x<sub>i</sub> un peso según su distancia a esa media y calcula una media ponderada:</p><div class="callout"><code>w<sub>i</sub> = e<sup>−((x<sub>i</sub> − μ) / 10)<sup>2</sup></sup></code><br><code>resultado = Σ(x<sub>i</sub> × w<sub>i</sub>) / Σw<sub>i</sub></code><p class="note">El parámetro de dispersión usado por el código es 10. Los valores no positivos se excluyen.</p></div><h2>De episodios a temporadas</h2><ul><li>Si una temporada tiene una nota manual positiva, esa nota tiene prioridad.</li><li>Si no, y hay episodios puntuados, se usa el promedio ponderado de esos episodios.</li><li>Si no hay notas de episodios, se conserva la nota positiva de temporada cuando existe.</li></ul><h2>De temporadas a sagas</h2><p>Una saga con una sola temporada puntuada conserva esa nota. Con varias temporadas puntuadas se aplica el mismo promedio ponderado. Si no hay temporadas con nota válida, no se calcula una nota de saga.</p><p>Cuando hay lanzamientos principales, las entradas que el catálogo identifica como OVA o spin-off quedan fuera del promedio de la saga. Si todas las entradas disponibles son de esos tipos, sí pueden formar el promedio por sí mismas.</p><p>Una nota introducida directamente para la saga prevalece sobre el cálculo automático. Al puntuar temporadas o episodios, la aplicación puede actualizar la nota derivada. Las notas calculadas que se muestran en el ranking se limitan al rango 0–100 y se redondean hacia abajo a un entero.</p><h2>Resumen</h2><p>Estas reglas describen el cálculo actual del código de MiRanking; no cambian las notas guardadas ni pretenden establecer una forma “correcta” de valorar una obra.</p><p><a href="/como-funciona.html">Cómo usar la aplicación</a> · <a href="/">Abrir MiRanking</a></p></article></main>
+<footer class="site-foot"><p>MiRanking es un proyecto independiente para organizar y puntuar anime.</p><nav aria-label="Más información"><a href="/">Abrir la aplicación</a><a href="/como-funciona.html">Cómo funciona</a><a href="/puntuacion.html">Puntuación</a><a href="/generos-y-sagas.html">Géneros y sagas</a><a href="/catalogo.html">Catálogo</a><a href="/sobre-miranking.html">Sobre MiRanking</a><a href="/privacidad.html">Política de privacidad</a><a href="/terminos.html">Términos y condiciones</a><a href="/contacto.html">Contacto y derechos de autor</a></nav></footer>
+</body>
+</html>
