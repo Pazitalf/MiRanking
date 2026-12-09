@@ -2587,9 +2587,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .mrm-editor-modal h3{font-size:20px;margin:0 0 17px}.mrm-editor-fields{display:grid;gap:13px}.mrm-editor-field{display:grid;gap:6px;color:#a9bdc8;font-size:13px;font-weight:700}.mrm-editor-field input,.mrm-editor-field select{width:100%;min-height:43px;padding:9px 11px;border-radius:10px;border:1px solid rgba(130,160,178,.3);background:#0b141c;color:#edf5f8;font:inherit}.mrm-editor-field input[type=color]{padding:4px;height:44px}.mrm-editor-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}.mrm-editor-actions button{min-height:40px;padding:8px 16px;border-radius:10px}.mrm-editor-actions .save{border:0;background:#42d6b4;color:#071711;font-weight:850}.mrm-editor-actions .cancel{border:1px solid rgba(130,160,178,.3);background:#182630;color:#dce8ee}
 @media(max-width:520px){.mrm-editor-modal{padding:17px}.mrm-editor-actions{display:grid;grid-template-columns:1fr 1fr}.mrm-editor-actions button{width:100%}}
 </style>
-<link rel="stylesheet" href="/cookies.css">
+<link rel="stylesheet" href="/cookies.css?v=20261208-2">
 <script defer src="/analytics-config.js"></script>
-<script defer src="/cookies.js"></script>
+<script defer src="/cookies.js?v=20261208-2"></script>
 <meta property="og:locale" content="es_AR">
 <meta property="og:image" content="https://miranking.com.ar/social-share.png">
 <meta property="og:image:type" content="image/png">
@@ -8184,7 +8184,7 @@ function loadPrefs(){try{const raw=JSON.parse(localStorage.getItem(PREF_KEY)||'{
     const scoreLabel=document.querySelector('#scoreNickname')?.closest('.nickname-field')?.querySelector('span');if(scoreLabel)scoreLabel.textContent=t('nickname');
      const modeMap=[['saga','scoreSaga','whole'],['season','scoreSeason','part'],['episode','scoreEpisode','individual']];document.querySelectorAll('#scoreModeButtons button[data-mode]').forEach(btn=>{const m=modeMap.find(x=>x[0]===btn.dataset.mode);if(!m)return;const b=btn.querySelector('b'),sp=btn.querySelector('span');if(b){const icon=b.querySelector('.score-mode-icon');b.replaceChildren(...(icon?[icon,document.createTextNode(' '+t(m[1]))]:[document.createTextNode(t(m[1]))]))}if(sp)sp.textContent=t(m[2])});
     const tabs=[['newTabList','list'],['newTabRandom','random']];tabs.forEach(([id,key])=>{const el=document.getElementById(id);if(el)el.textContent=t(key)});
-    const filterLabels=[...document.querySelectorAll('#newListView .filter-label, #newRandomView .filter-label')];const fk=['search','genre','year','quarter'];filterLabels.forEach((el,i)=>{if(fk[i%4])el.textContent=t(fk[i%4])});
+    const filterLabels=[['#newListView .search-field .filter-label','search'],['#newListView .filter-label-genre','genre'],['#newListView .filter-label-year','year'],['#newListView .filter-label-quarter','quarter'],['#newRandomView .filter-label-genre','genre'],['#newRandomView .filter-label-year','year'],['#newRandomView .filter-label-quarter','quarter']];filterLabels.forEach(([selector,key])=>{const el=document.querySelector(selector);if(el)el.textContent=t(key)});
     byId('reroll','reroll');
     const panelHeads=document.querySelectorAll('#watchingPanel .proto-head h2');panelHeads.forEach(el=>{el.replaceChildren();const icon=document.createElement('span');icon.className='watching-title-icon watching-title-eye';icon.setAttribute('aria-hidden','true');const label=document.createElement('span');label.textContent=t('watching');el.append(icon,label);});
     const optMap={configTheme:{dark:'dark',light:'light'},configDensity:{normal:'normal',compact:'compact'}};
@@ -12526,7 +12526,7 @@ function mr120InitUIEvents(){ mr120$('socialGlobalListsSort')?.addEventListener(
 
 
 <style id="mr-modes-v140">
-#mrModesBar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;margin:0 0 18px auto;max-width:100%}
+#mrModesBar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-start;margin:12px 0 16px;max-width:100%}
 #mrModesBar .mr-mode{--mc:#42d6b4;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 17px;border:1px solid color-mix(in srgb,var(--mc) 75%,transparent);border-radius:13px;background:color-mix(in srgb,var(--mc) 8%,#101820);color:var(--mc);font-weight:850;white-space:nowrap;cursor:pointer;transition:.16s}
 #mrModesBar .mr-mode[aria-pressed=true]{background:color-mix(in srgb,var(--mc) 19%,#101820);box-shadow:0 0 0 1px color-mix(in srgb,var(--mc) 30%,transparent),0 0 18px color-mix(in srgb,var(--mc) 19%,transparent)}
 #mrModesBar .mr-mode[data-mode=list]{--mc:#42d6b4}#mrModesBar .mr-mode[data-mode=tier]{--mc:#bd82ff}#mrModesBar .mr-mode[data-mode=cards]{--mc:#55aaff}#mrModesBar .mr-mode[data-mode=genre]{--mc:#ff76b5}#mrModesBar .mr-mode[data-mode=lists]{--mc:#d18aff}
@@ -12553,7 +12553,7 @@ function matchCatalog(anime){const k=keyOf(anime);return catalog().find(c=>keyOf
 function cover(name,img){try{if(typeof makeCover==='function')makeCover(img,name);else if(typeof window.makeCover==='function')window.makeCover(img,name)}catch(e){console.warn('MiRanking: no se pudo resolver portada',name,e)}}
 function allAnime(){return catalog().filter(x=>x&&x.name&&!x.nickname&&!x.privateNickname)}
 function ensureUI(){if($('mrModesBar'))return;const hero=document.querySelector('main .mir-hero');const controls=$('search')?.closest('.controls');if(!hero||!controls)return;
-const bar=document.createElement('nav');bar.id='mrModesBar';bar.setAttribute('aria-label','Modos de Mi Ranking');bar.innerHTML=[['list','▤','Ranking'],['tier','▦','Tier List'],['cards','▣','Tarjetas'],['lists','☷','Listas']].map(([m,i,t])=>`<button class="mr-mode" type="button" data-mode="${m}" aria-pressed="${prefs.mode===m}"><span aria-hidden="true">${i}</span>${t}</button>`).join('');hero.appendChild(bar);
+const bar=document.createElement('nav');bar.id='mrModesBar';bar.setAttribute('aria-label','Modos de Mi Ranking');bar.innerHTML=[['list','▤','Ranking'],['tier','▦','Tier List'],['cards','▣','Tarjetas'],['lists','☷','Listas']].map(([m,i,t])=>`<button class="mr-mode" type="button" data-mode="${m}" aria-pressed="${prefs.mode===m}"><span aria-hidden="true">${i}</span>${t}</button>`).join('');hero.insertAdjacentElement('afterend',bar);
 const panel=document.createElement('section');panel.id='mrModePanel';panel.setAttribute('aria-live','polite');controls.insertAdjacentElement('afterend',panel);
 bar.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;setMode(b.dataset.mode)});
 panel.addEventListener('click',onPanelClick);panel.addEventListener('input',onPanelInput);panel.addEventListener('change',onPanelChange);panel.addEventListener('dragstart',onDragStart);panel.addEventListener('dragover',onDragOver);panel.addEventListener('drop',onDrop);panel.addEventListener('dragend',onCardDragEnd);document.addEventListener('pointerdown',onCardPointerDown);document.addEventListener('pointermove',onCardPointerMove,{passive:false});document.addEventListener('pointerup',onCardPointerUp);document.addEventListener('pointercancel',onCardPointerCancel);document.addEventListener('keydown',onCardKeyboardMove);
@@ -12821,7 +12821,6 @@ function onCardKeyboardMove(e){
  const key=card.dataset.cardReorder;finishCardReorder(host,key);host.querySelector('[data-card-drag-handle="'+CSS.escape(key)+'"]')?.focus();
 }
 function observeLists(){
-function observeLists(){
  const tryMount=()=>{
   if(prefs.mode!=='lists'||!$('mrModePanel')?.classList.contains('active'))return;
   const sec=$('mr120ListsSection'),host=$('mrmListMount');
@@ -12974,6 +12973,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
-<style id="mr-ui-polish-cascade">@import url("/ui-polish.css");</style>
+<style id="mr-ui-polish-cascade">@import url("/ui-polish.css?v=20261208-2");</style>
+<script src="/navigation-improvements.js?v=20261208-2" defer></script>
 </body>
 </html>

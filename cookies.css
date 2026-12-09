@@ -1,5 +1,6 @@
 .mr-cookie-banner{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 .mr-cookie-banner[hidden]{display:none}
+.mr-cookie-preferences,.mr-cookie-preferences-button,#mrCookiePreferences,[data-cookie-preferences]{display:none!important}
 .mr-cookie-banner{position:fixed;right:18px;bottom:18px;z-index:19000;width:min(560px,calc(100vw - 36px));padding:18px;border:1px solid #49615e;border-radius:16px;background:#101c22;color:#edf4f2;box-shadow:0 18px 54px rgba(0,0,0,.5);font-size:14px;line-height:1.5}
 .mr-cookie-copy strong{display:block;margin-bottom:5px;color:#fff;font-size:16px}
 .mr-cookie-copy p{margin:0;color:#d1ddda;font-size:13px}

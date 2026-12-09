@@ -123,11 +123,12 @@
       if (!allowed.includes(view)) return;
       current = view;
       $$('.mr-global-tabs [data-mr-global-tab]', wrap).forEach(button => {
-        const active = button.dataset.mrGlobalTab === view;
+        const tabView = button.getAttribute('data-mr-global-tab');
+        const active = tabView === view;
         button.classList.toggle('active', active);
         button.setAttribute('aria-selected', String(active));
         button.tabIndex = active ? 0 : -1;
-        button.textContent = t(view === 'profiles' ? 'profiles' : view === 'lists' ? 'lists' : 'anime');
+        button.textContent = t(tabView === 'profiles' ? 'profiles' : tabView === 'lists' ? 'lists' : 'anime');
       });
       if (profileTools) profileTools.hidden = view !== 'profiles';
       if (podium) podium.hidden = view !== 'profiles';
@@ -150,7 +151,7 @@
     };
     nav.addEventListener('click', event => {
       const button = event.target.closest('[data-mr-global-tab]');
-      if (button) apply(button.dataset.mrGlobalTab);
+      if (button) apply(button.getAttribute('data-mr-global-tab'));
     });
     nav.addEventListener('keydown', event => {
       if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
@@ -159,7 +160,7 @@
       let index = tabs.indexOf(document.activeElement);
       index = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
       tabs[index]?.focus();
-      apply(tabs[index]?.dataset.mrGlobalTab);
+      apply(tabs[index]?.getAttribute('data-mr-global-tab'));
     });
     $('#socialPodiumBtn')?.addEventListener('click', () => setTimeout(updatePodiumLabel, 0));
     if (podium) new MutationObserver(updatePodiumLabel).observe(podium, {attributes:true,attributeFilter:['style','hidden']});
@@ -242,7 +243,8 @@
     $$('.mr-filter-disclosure > summary').forEach(summary => { summary.textContent = wordsForLang.moreFilters; });
     const globalNav = $('.mr-global-tabs');
     if (globalNav) $$('.mr-global-tabs [data-mr-global-tab]').forEach(button => {
-      button.textContent = wordsForLang[button.dataset.mrGlobalTab === 'profiles' ? 'profiles' : button.dataset.mrGlobalTab === 'lists' ? 'lists' : 'anime'];
+      const tabView = button.getAttribute('data-mr-global-tab');
+      button.textContent = wordsForLang[tabView === 'profiles' ? 'profiles' : tabView === 'lists' ? 'lists' : 'anime'];
     });
     const more = $('.mr-friends-secondary > summary'); if (more) more.textContent = wordsForLang.more;
     $$('.mr-friend-view').forEach(button => {
