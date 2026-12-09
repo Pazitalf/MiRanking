@@ -5,7 +5,6 @@
   const ADS_CLIENT_ID = 'ca-pub-5566935665697181';
   const $ = (id) => document.getElementById(id);
   let banner;
-  let preferences;
 
   function readConsent() {
     try {
@@ -17,18 +16,9 @@
   }
 
   function saveConsent(optional) {
-    const previous = readConsent();
     const value = { necessary: true, optional, savedAt: new Date().toISOString() };
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(value)); } catch (_) { /* La preferencia rige esta sesión. */ }
     banner.hidden = true;
-    if (previous?.optional && !optional) {
-      const note = document.createElement('p');
-      note.className = 'mr-cookie-status';
-      note.setAttribute('role', 'status');
-      note.textContent = 'Guardamos tu preferencia. Recargá la página para detener los servicios opcionales que ya se habían iniciado.';
-      document.body.appendChild(note);
-      window.setTimeout(() => note.remove(), 9000);
-    }
     if (optional) loadOptionalServices();
   }
 
@@ -77,17 +67,9 @@
         <button type="button" class="mr-cookie-primary" id="mrCookieAccept">Aceptar opcionales</button>
       </div>`;
 
-    preferences = document.createElement('button');
-    preferences.id = 'mrCookiePreferences';
-    preferences.className = 'mr-cookie-preferences';
-    preferences.type = 'button';
-    preferences.textContent = 'Cookies';
-    preferences.setAttribute('aria-label', 'Cambiar preferencias de cookies');
-
-    document.body.append(banner, preferences);
+    document.body.append(banner);
     $('mrCookieReject').addEventListener('click', () => saveConsent(false));
     $('mrCookieAccept').addEventListener('click', () => saveConsent(true));
-    preferences.addEventListener('click', () => { banner.hidden = false; $('mrCookieAccept').focus(); });
 
     const consent = readConsent();
     if (consent) {

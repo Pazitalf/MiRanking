@@ -1,17 +1,14 @@
-.mr-cookie-banner,
-.mr-cookie-preferences{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.mr-cookie-banner{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 .mr-cookie-banner[hidden]{display:none}
 .mr-cookie-banner{position:fixed;right:18px;bottom:18px;z-index:19000;width:min(560px,calc(100vw - 36px));padding:18px;border:1px solid #49615e;border-radius:16px;background:#101c22;color:#edf4f2;box-shadow:0 18px 54px rgba(0,0,0,.5);font-size:14px;line-height:1.5}
 .mr-cookie-copy strong{display:block;margin-bottom:5px;color:#fff;font-size:16px}
 .mr-cookie-copy p{margin:0;color:#d1ddda;font-size:13px}
 .mr-cookie-copy a{color:#80e1c4;text-underline-offset:3px}
 .mr-cookie-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px}
-.mr-cookie-actions button,.mr-cookie-preferences{min-height:42px;padding:9px 13px;border:1px solid #718783;border-radius:10px;background:#17272d;color:#f4faf8;font:inherit;font-size:13px;font-weight:750;cursor:pointer}
-.mr-cookie-actions button:hover,.mr-cookie-preferences:hover{border-color:#a5c0b9;background:#20343a}
+.mr-cookie-actions button{min-height:42px;padding:9px 13px;border:1px solid #718783;border-radius:10px;background:#17272d;color:#f4faf8;font:inherit;font-size:13px;font-weight:750;cursor:pointer}
+.mr-cookie-actions button:hover{border-color:#a5c0b9;background:#20343a}
 .mr-cookie-actions .mr-cookie-primary{border-color:#5ad8b4;background:#5ad8b4;color:#08231b}
 .mr-cookie-actions .mr-cookie-primary:hover{background:#82e7ca}
-.mr-cookie-actions button:focus-visible,.mr-cookie-preferences:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.mr-cookie-preferences{position:fixed;right:14px;bottom:14px;z-index:9000;min-height:36px;padding:6px 11px;border-color:#536a67;background:#132127;color:#dcebe6;font-size:12px;box-shadow:0 5px 18px rgba(0,0,0,.25)}
-.mr-cookie-status{position:fixed;right:14px;bottom:58px;z-index:19000;max-width:min(420px,calc(100vw - 28px));margin:0;padding:11px 14px;border:1px solid #718783;border-radius:10px;background:#101c22;color:#edf4f2;font:13px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 5px 18px rgba(0,0,0,.35)}
-@media(max-width:760px){.mr-cookie-banner{right:10px;bottom:86px;width:calc(100vw - 20px);padding:15px}.mr-cookie-actions{display:grid;grid-template-columns:1fr 1fr}.mr-cookie-actions button{width:100%;padding-inline:7px;font-size:12px}.mr-cookie-preferences{right:9px;bottom:82px}}
-@media(prefers-reduced-motion:reduce){.mr-cookie-banner,.mr-cookie-preferences{scroll-behavior:auto}}
+.mr-cookie-actions button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media(max-width:760px){.mr-cookie-banner{right:10px;bottom:86px;width:calc(100vw - 20px);padding:15px}.mr-cookie-actions{display:grid;grid-template-columns:1fr 1fr}.mr-cookie-actions button{width:100%;padding-inline:7px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){.mr-cookie-banner{scroll-behavior:auto}}

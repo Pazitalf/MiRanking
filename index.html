@@ -2762,6 +2762,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <div class="social-section-title"><div><h3><img alt="" aria-hidden="true" class="social-inline-icon social-podium-inline-icon" src="data:image/svg+xml;utf8,&lt;svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none'&gt;&lt;path d='M7 37h34M10 37V22h8v15M20 37V13h8v24M30 37V7h8v30' stroke='%23dbeafe' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/&gt;&lt;path d='M8 22h12M28 13h12' stroke='%2360a5fa' stroke-width='3.2' stroke-linecap='round'/&gt;&lt;/svg&gt;"/> Podio</h3></div></div>
 <div><h4><img alt="" aria-hidden="true" class="social-inline-icon" src="data:image/svg+xml;utf8,&lt;svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'&gt;&lt;rect x='4' y='5' width='16' height='14' rx='2' stroke='%2360a5fa' stroke-width='1.8'/&gt;&lt;path d='m9 5 1.5 14M15 5l-1.5 14' stroke='%23dbeafe' stroke-width='1.8'/&gt;&lt;/svg&gt;"/> Más animes terminados y opinados</h4><div class="social-podium-list" id="socialPodiumWatched"></div></div>
 </section>
+
+<section class="social-card" id="socialGlobalListsCard">
+ <div class="social-section-title"><div><h3>Listas públicas de la comunidad</h3><span class="social-section-kicker">Descubrí colecciones compartidas por todos.</span></div></div>
+ <div class="mr120-toolbar">
+  <label for="socialGlobalListsSort">Ordenar por</label>
+  <select id="socialGlobalListsSort" aria-label="Ordenar listas públicas"><option value="likes">Más likes</option><option value="recent">Últimas agregadas</option></select>
+  <button type="button" id="socialGlobalListsRefresh">Actualizar</button>
+ </div>
+ <div id="socialGlobalListsList" aria-live="polite"><div class="mr120-empty">Abrí Global para cargar las listas públicas.</div></div>
+</section>
+
 <section class="social-card" id="socialGlobalRankingCard">
 <div class="social-section-title global-header">
 <div><h3><img alt="" aria-hidden="true" class="social-inline-icon" src="data:image/svg+xml;utf8,&lt;svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'&gt;&lt;circle cx='12' cy='12' r='9' stroke='%2360a5fa' stroke-width='1.8'/&gt;&lt;path d='M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' stroke='%23dbeafe' stroke-width='1.8'/&gt;&lt;/svg&gt;"/> Ranking global de animes</h3><span class="social-section-kicker">Los animes mejor puntuados por todos los usuarios.</span></div>
@@ -10444,7 +10455,7 @@ $('socialPublicProfileCard')?.addEventListener('click',async e=>{const a=e.targe
     const mr120Catalog=()=>{try{return typeof CATALOG!=='undefined'&&Array.isArray(CATALOG)?CATALOG:[]}catch(e){return []}};
     function mr120Notice(text,type=''){let el=mr120$('mr120Notice');if(!el){const panel=mr120$('statsPanel');if(!panel)return;el=document.createElement('div');el.id='mr120Notice';el.className='mr120-notice';el.setAttribute('role','status');el.setAttribute('aria-live','polite');panel.querySelector('.proto-sheet')?.prepend(el);}el.textContent=String(text||'');el.className='mr120-notice'+(type?' '+type:'');el.style.display=text?'block':'none';}
     function mr120AddStyle(){if(mr120$('mr120FeatureStyles'))return;const s=document.createElement('style');s.id='mr120FeatureStyles';s.textContent=`
-      .friends-main-tabs{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+      .friends-main-tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important}
       .mr120-notice{display:none;margin:8px auto;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);color:var(--text);font-size:13px;line-height:1.4}.mr120-notice.error{border-color:#b64d62;color:#ffdce2}.mr120-notice.ok{border-color:#27875c;color:#d6ffe9}
       .mr120-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 14px}.mr120-tabs button{min-height:38px}.mr120-tabs button.active{background:#132544;border-color:#3b82f6;box-shadow:0 0 0 1px #3b82f6 inset}
       .mr120-toolbar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0 14px}.mr120-toolbar h3{margin:0}.mr120-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mr120-list-card,.mr120-result-card{min-width:0;border:1px solid var(--border);border-radius:13px;background:var(--panel2);padding:11px}.mr120-list-card h4{margin:0 0 5px;font-size:14px;overflow-wrap:anywhere}.mr120-muted{font-size:12px;color:var(--muted);line-height:1.45}.mr120-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.mr120-actions button{min-height:32px;padding:6px 9px;font-size:12px}.mr120-field{display:grid;gap:5px;margin:10px 0}.mr120-field label{font-size:12px;font-weight:800;color:var(--muted)}.mr120-field input,.mr120-field textarea,.mr120-field select,.mr120-search{width:100%;box-sizing:border-box;background:var(--panel2);border:1px solid var(--border);border-radius:9px;color:var(--text);padding:10px 11px;min-height:40px}.mr120-field textarea{min-height:72px;resize:vertical}.mr120-catalog-results{display:grid;gap:6px;margin:6px 0}.mr120-catalog-result{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;width:100%;min-height:58px;padding:6px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);color:var(--text)}.mr120-catalog-result img,.mr120-item-row img,.mr120-feed-cover,.mr120-rec-cover{width:42px;height:58px;object-fit:cover;border-radius:6px;background:#111827}.mr120-item-list{display:grid;gap:7px;margin:10px 0}.mr120-item-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px;border:1px solid var(--border);border-radius:10px;background:var(--panel2)}.mr120-item-row b{font-size:12px;overflow-wrap:anywhere}.mr120-item-row small{display:block;color:var(--muted);font-size:10px;margin-top:3px}.mr120-item-buttons{display:flex;flex-direction:column;gap:4px}.mr120-item-buttons button{min-height:26px;min-width:30px;padding:2px 6px;font-size:11px}.mr120-detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px}.mr120-list-item-view{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;padding:8px;border-bottom:1px solid var(--border)}.mr120-list-item-view:last-child{border-bottom:0}.mr120-list-item-view img{width:42px;height:58px;object-fit:cover;border-radius:6px}.mr120-list-item-view b{font-size:13px;overflow-wrap:anywhere}.mr120-match-score{font-size:33px;font-weight:950;letter-spacing:-1px}.mr120-stat-box{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--panel2)}.mr120-compare-section{margin:14px 0}.mr120-compare-section h4{margin:0 0 8px}.mr120-feed-row{display:grid;grid-template-columns:40px minmax(0,1fr);gap:9px;padding:10px 0;border-bottom:1px solid var(--border)}.mr120-feed-row:last-child{border-bottom:0}.mr120-feed-row .social-avatar{width:38px;height:38px}.mr120-feed-line{font-size:13px;line-height:1.45;overflow-wrap:anywhere}.mr120-feed-line button{min-height:29px;margin:5px 5px 0 0;padding:5px 9px;font-size:11px}.mr120-feed-date{font-size:10px;color:var(--muted);margin-top:3px}.mr120-history-item{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}.mr120-history-item:last-child{border-bottom:0}.mr120-history-icon{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:rgba(59,130,246,.12)}.mr120-history-meta{font-size:11px;color:var(--muted);margin-top:3px}.mr120-history-item b{font-size:13px}.mr120-rec-card{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--panel2);min-width:0}.mr120-rec-cover{width:64px;height:88px}.mr120-rec-card h4{margin:0 0 5px;font-size:13px;overflow-wrap:anywhere}.mr120-rec-card p{font-size:11px;color:var(--muted);margin:0;line-height:1.4}.mr120-empty{padding:16px;text-align:center;color:var(--muted);font-size:13px;line-height:1.5;border:1px dashed var(--border);border-radius:12px}.mr120-report-btn{border-color:#85545c;color:#ffdfe4}
@@ -10462,10 +10473,7 @@ $('socialPublicProfileCard')?.addEventListener('click',async e=>{const a=e.targe
         const btn=document.createElement('button');btn.id='newTabRecommendations';btn.type='button';btn.className='tab minimal-action';btn.textContent=mr120T('recommendTab');btn.setAttribute('data-icon','sparkles');tabList.parentElement?.appendChild(btn);
         const randomView=mr120$('newRandomView');if(randomView){const sec=document.createElement('section');sec.id='newRecommendationsView';sec.style.display='none';sec.innerHTML=`<div class="social-section-title"><div><h3>${mr120T('recommended')}</h3><span class="social-section-kicker">${mr120T('recommendSubtitle')}</span></div></div><div class="mr120-grid" id="mr120Recommendations"></div>`;randomView.insertAdjacentElement('afterend',sec);}
       }
-      const tabRow=document.querySelector('#statsPanel .friends-main-tabs');
-      if(tabRow&&!mr120$('mr120ListsTab')){
-        const b=document.createElement('button');b.id='mr120ListsTab';b.type='button';b.className='';b.dataset.friendsMain='lists';b.innerHTML=''+`<span class="mr120-tab-icon"><svg class="mr120-list-svg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5h16M4 10.5h16M4 15.5h10M4 20h10"/><rect x="2.5" y="3" width="19" height="18" rx="3"/></svg></span><span>${mr120T('lists')}</span>`;tabRow.appendChild(b);
-        const after=mr120$('friendsMainViewOpinions');
+      const tabRow=document.querySelector('#statsPanel .friends-main-tabs'); if(tabRow&&!mr120$('mr120ListsSection')){ const after=mr120$('friendsMainViewOpinions');
         if(after){
           const sec=document.createElement('section');sec.className='social-card friends-main-view';sec.id='mr120ListsSection';sec.innerHTML=`<div class="mr120-toolbar mr120-lists-hero"><div class="mr120-lists-heading-wrap"><span class="mr120-lists-hero-icon"><svg class="mr120-list-svg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5h16M4 10.5h16M4 15.5h10M4 20h10"/><rect x="2.5" y="3" width="19" height="18" rx="3"/></svg></span><div><h3 id="mr120ListsHeading">${mr120T('lists')}</h3><div class="social-section-kicker" id="mr120ListsSubheading">Organizá tus recomendaciones y compartí colecciones de anime.</div></div></div><button type="button" class="primary mr120-create-list-btn" id="mr120CreateList"><span aria-hidden="true">＋</span> ${mr120T('newList')}</button></div><div id="mr120Notice" class="mr120-notice" role="status" aria-live="polite"></div><div class="mr120-tabs" id="mr120ListTabs"><button type="button" class="active" data-mr120-list-mode="mine">${mr120T('myLists')}</button><button type="button" data-mr120-list-mode="explore">${mr120T('exploreLists')}</button></div><div id="mr120ListBrowser"><div id="mr120ListCards"></div></div><div id="mr120ListEditor" hidden></div><div id="mr120ListDetail" hidden></div>`;
           after.insertAdjacentElement('afterend',sec);
@@ -10680,9 +10688,39 @@ $('socialPublicProfileCard')?.addEventListener('click',async e=>{const a=e.targe
       if(old&&typeof old==='function'){} // Conserva la versión previa como referencia; no elimina datos existentes.
     }
   
-    function mr120InitUIEvents(){
-      document.addEventListener('click',ev=>{const listTab=ev.target.closest('[data-friends-main="lists"]');if(listTab){setTimeout(()=>mr120ShowListPanel('mine'),0);return}});
-      const oldApply=window.applyLanguage;if(typeof oldApply==='function'&&!oldApply.__mr120Wrapped){const wrapper=function(){const r=oldApply.apply(this,arguments);try{mr120ApplyLanguage()}catch(e){}return r};wrapper.__mr120Wrapped=true;window.applyLanguage=wrapper;}
+    
+let mr120GlobalListRows=[];
+async function mr120LoadGlobalLists(){
+ const host=mr120$('socialGlobalListsList');if(!host)return;
+ if(!sb){host.innerHTML='<div class="mr120-empty">No se pudo conectar con las listas públicas.</div>';return}
+ host.innerHTML='<div class="mr120-empty">Cargando listas públicas…</div>';
+ const sort=mr120$('socialGlobalListsSort')?.value||'likes';
+ const result=await sb.rpc('miranking_global_public_lists',{p_sort:sort,p_limit:80});
+ if(result.error){host.innerHTML='<div class="mr120-empty">No se pudieron cargar las listas. Aplicá MiRanking_1.123_global_lists.sql en Supabase y revisá que exista social_lists.</div>';console.warn('MiRanking listas Global:',result.error);return}
+ mr120GlobalListRows=result.data||[];
+ if(!mr120GlobalListRows.length){host.innerHTML='<div class="mr120-empty">Todavía no hay listas públicas.</div>';return}
+ host.innerHTML='<div class="mr120-grid">'+mr120GlobalListRows.map(row=>{
+  const name=String(row.display_name||row.username||'Usuario');
+  const initial=name.trim().charAt(0).toUpperCase()||'?';
+  const avatar=row.avatar?'<img src="'+mr120Esc(row.avatar)+'" alt="">':mr120Esc(initial);
+  const count=Array.isArray(row.items)?row.items.length:0;
+  const likes=Number(row.likes_count)||0;
+  const liked=row.liked_by_me===true;
+  const own=!!session?.user&&String(row.user_id)===String(session.user.id);
+  const disabled=!session?.user||own;
+  const title=!session?.user?'Iniciá sesión para indicar que te gusta esta lista':own?'No podés darle Me gusta a tu propia lista':'';
+  const date=row.created_at?new Date(row.created_at).toLocaleDateString('es-AR'):'';
+  return '<article class="mr120-list-card mr120-global-list-card"><h4>'+mr120Esc(row.title||'Lista sin título')+'</h4><p class="mr120-muted">'+mr120Esc(row.description||'')+'</p><div class="mr120-muted">'+count+' anime · '+mr120Esc(date)+' · '+likes+' likes</div><div class="mr120-list-author"><span class="mr120-list-author-avatar">'+avatar+'</span><span class="mr120-list-author-name">'+mr120Esc(name)+'<small class="mr120-list-author-handle">@'+mr120Esc(row.username||name)+'</small></span></div><div class="mr120-actions"><button type="button" data-mr120-global-open="'+mr120Esc(row.id)+'">Ver lista</button><button type="button" data-mr120-global-like="'+mr120Esc(row.id)+'" aria-pressed="'+String(liked)+'" title="'+mr120Esc(title)+'" '+(disabled?'disabled':'')+'>'+(liked?'♥':'♡')+' Me gusta · '+likes+'</button></div></article>';
+ }).join('')+'</div>';
+}
+function mr120OpenGlobalList(row){
+ const host=mr120$('socialGlobalListsList');if(!host||!row)return;
+ const items=Array.isArray(row.items)?row.items.map(item=>typeof item==='string'?{name:item}:item):[];
+ const author=String(row.display_name||row.username||'Usuario');
+ host.innerHTML='<div class="mr120-global-list-detail"><div class="mr120-toolbar"><button type="button" data-mr120-global-back>← Volver a las listas</button><span class="mr120-muted">'+mr120Esc(author)+' · '+items.length+' anime</span></div><h3>'+mr120Esc(row.title||'Lista sin título')+'</h3><p class="mr120-muted">'+mr120Esc(row.description||'')+'</p><div class="mr120-global-list-items">'+(items.length?items.map((item,index)=>mr120ListToHtmlItem(item,index,false)).join(''):'<div class="mr120-empty">Esta lista todavía no tiene anime.</div>')+'</div></div>';
+ mr120ResolveListCovers(host);
+}
+function mr120InitUIEvents(){ mr120$('socialGlobalListsSort')?.addEventListener('change',mr120LoadGlobalLists); mr120$('socialGlobalListsRefresh')?.addEventListener('click',mr120LoadGlobalLists); mr120$('navMore')?.addEventListener('click',()=>setTimeout(mr120LoadGlobalLists,120)); document.addEventListener('click',async ev=>{const open=ev.target.closest('[data-mr120-global-open]');if(open){const row=mr120GlobalListRows.find(item=>String(item.id)===String(open.dataset.mr120GlobalOpen));if(row)mr120OpenGlobalList(row);return}if(ev.target.closest('[data-mr120-global-back]')){await mr120LoadGlobalLists();return}const like=ev.target.closest('[data-mr120-global-like]');if(like){const row=mr120GlobalListRows.find(item=>String(item.id)===String(like.dataset.mr120GlobalLike));if(!row||!session?.user)return;like.disabled=true;const next=row.liked_by_me!==true;const result=await sb.rpc('miranking_set_public_list_like',{p_list_id:row.id,p_liked:next});if(result.error){console.warn('MiRanking like de lista:',result.error);like.disabled=false;return}await mr120LoadGlobalLists()}}); const oldApply=window.applyLanguage;if(typeof oldApply==='function'&&!oldApply.__mr120Wrapped){const wrapper=function(){const r=oldApply.apply(this,arguments);try{mr120ApplyLanguage()}catch(e){}return r};wrapper.__mr120Wrapped=true;window.applyLanguage=wrapper;}
   
     }
   
@@ -12515,12 +12553,12 @@ function matchCatalog(anime){const k=keyOf(anime);return catalog().find(c=>keyOf
 function cover(name,img){try{if(typeof makeCover==='function')makeCover(img,name);else if(typeof window.makeCover==='function')window.makeCover(img,name)}catch(e){console.warn('MiRanking: no se pudo resolver portada',name,e)}}
 function allAnime(){return catalog().filter(x=>x&&x.name&&!x.nickname&&!x.privateNickname)}
 function ensureUI(){if($('mrModesBar'))return;const hero=document.querySelector('main .mir-hero');const controls=$('search')?.closest('.controls');if(!hero||!controls)return;
-const bar=document.createElement('nav');bar.id='mrModesBar';bar.setAttribute('aria-label','Modos de Mi Ranking');bar.innerHTML=[['list','▤','Ranking'],['tier','▦','Tier List'],['cards','▣','Tarjetas'],['genre','♧','Por género'],['lists','☷','Listas']].map(([m,i,t])=>`<button class="mr-mode" type="button" data-mode="${m}" aria-pressed="${prefs.mode===m}"><span aria-hidden="true">${i}</span>${t}</button>`).join('');hero.appendChild(bar);
+const bar=document.createElement('nav');bar.id='mrModesBar';bar.setAttribute('aria-label','Modos de Mi Ranking');bar.innerHTML=[['list','▤','Ranking'],['tier','▦','Tier List'],['cards','▣','Tarjetas'],['lists','☷','Listas']].map(([m,i,t])=>`<button class="mr-mode" type="button" data-mode="${m}" aria-pressed="${prefs.mode===m}"><span aria-hidden="true">${i}</span>${t}</button>`).join('');hero.appendChild(bar);
 const panel=document.createElement('section');panel.id='mrModePanel';panel.setAttribute('aria-live','polite');controls.insertAdjacentElement('afterend',panel);
 bar.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;setMode(b.dataset.mode)});
-panel.addEventListener('click',onPanelClick);panel.addEventListener('input',onPanelInput);panel.addEventListener('change',onPanelChange);panel.addEventListener('dragstart',onDragStart);panel.addEventListener('dragover',onDragOver);panel.addEventListener('drop',onDrop);
+panel.addEventListener('click',onPanelClick);panel.addEventListener('input',onPanelInput);panel.addEventListener('change',onPanelChange);panel.addEventListener('dragstart',onDragStart);panel.addEventListener('dragover',onDragOver);panel.addEventListener('drop',onDrop);panel.addEventListener('dragend',onCardDragEnd);document.addEventListener('pointerdown',onCardPointerDown);document.addEventListener('pointermove',onCardPointerMove,{passive:false});document.addEventListener('pointerup',onCardPointerUp);document.addEventListener('pointercancel',onCardPointerCancel);document.addEventListener('keydown',onCardKeyboardMove);
 }
-function setMode(mode){if(!['list','tier','cards','genre','lists'].includes(mode))return;if(mode!=='lists'){socialMounted=false;if(socialMountObserver){socialMountObserver.disconnect();socialMountObserver=null}if(socialMountTimer){clearTimeout(socialMountTimer);socialMountTimer=null}}prefs.mode=mode;savePrefs();document.querySelectorAll('#mrModesBar [data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));const panel=$('mrModePanel');panel.classList.toggle('active',mode!=='list');const controls=$('search')?.closest('.controls'),legend=document.querySelector('.legend'),loader=$('coverLoader'),groups=$('groups'),empty=$('emptyStartScore');[controls,legend,loader,groups,empty].forEach(el=>{if(el)el.style.display=mode==='list'?'':'none'});if(mode==='list'){window.render?.();return}renderMode();window.scrollTo({top:0,behavior:'smooth'})}
+function setMode(mode){if(mode==='genre')mode='list';if(!['list','tier','cards','lists'].includes(mode))return;if(mode!=='lists'){socialMounted=false;if(socialMountObserver){socialMountObserver.disconnect();socialMountObserver=null}if(socialMountTimer){clearTimeout(socialMountTimer);socialMountTimer=null}}prefs.mode=mode;savePrefs();document.querySelectorAll('#mrModesBar [data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));const panel=$('mrModePanel');panel.classList.toggle('active',mode!=='list');const controls=$('search')?.closest('.controls'),legend=document.querySelector('.legend'),loader=$('coverLoader'),groups=$('groups'),empty=$('emptyStartScore');[controls,legend,loader,groups,empty].forEach(el=>{if(el)el.style.display=mode==='list'?'':'none'});if(mode==='list'){window.render?.();return}renderMode();window.scrollTo({top:0,behavior:'smooth'})}
 function toolbar(search=true){return `<div class="mrm-toolbar">${search?'<input type="search" id="mrmSearch" placeholder="Buscar anime..." autocomplete="off">':''}<select id="mrmGenre"><option value="">Todos los géneros</option>${MRM_MAIN_GENRES.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select><select id="mrmYear"><option value="">Todos los años</option>${[...new Set(allAnime().map(x=>x.year).filter(Boolean))].sort((a,b)=>b-a).map(x=>`<option>${esc(x)}</option>`).join('')}</select><select id="mrmQuarter"><option value="">Todas las temporadas</option>${[...new Set(allAnime().map(x=>x.quarter).filter(Boolean))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></div>`}
 function mrmTitleKey(value){try{return typeof coverNorm==='function'?coverNorm(value):String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').replace(/[^a-z0-9]+/g,'').trim()}catch(e){return String(value||'').toLocaleLowerCase('es').trim()}}
 function scoredCatalog(){
@@ -12620,7 +12658,7 @@ function renderMode(){
  catch(err){console.error('MiRanking: error renderizando modo',prefs.mode,err);panel.innerHTML=`<div class="mrm-empty">No se pudo cargar esta vista. Revisá la consola para ver el error: ${esc(err?.message||err)}</div>`}
 }
 function renderCards(){const panel=$('mrModePanel');panel.innerHTML=`<div class="mrm-head"><div><h2>Tarjetas</h2><p class="mrm-sub">Tu colección en formato visual e informativo.</p></div><div class="mrm-toolbar"><label>Tamaño <select id="mrmCardSize"><option value="compact" ${prefs.cardSize==='compact'?'selected':''}>Compacto</option><option value="normal" ${prefs.cardSize==='normal'?'selected':''}>Normal</option><option value="large" ${prefs.cardSize==='large'?'selected':''}>Grande</option></select></label><select id="mrmSort"><option value="score">Puntuación (mayor a menor)</option><option value="name">Nombre</option><option value="year">Año</option></select></div></div>${toolbar()}<div class="mrm-card-grid" id="mrmCardGrid" data-size="${prefs.cardSize}"></div>`;drawCards()}
-function drawCards(){
+function mrmCardKey(item){return String(item?.r?.name||item?.c?.name||'')} function drawCards(){
  const host=$('mrmCardGrid');if(!host)return;
  let rows=mrmSagaGroups(scoredCatalog());
  const q=($('mrmSearch')?.value||'').toLocaleLowerCase('es');
@@ -12630,10 +12668,10 @@ function drawCards(){
   return (!q||names.includes(q))&&(!g||sagaItems.some(z=>mrmMainGenre(z)===g))&&(!y||sagaItems.some(z=>String(z.year)===y))&&(!qu||sagaItems.some(z=>z.quarter===qu));
  });
  const sort=$('mrmSort')?.value||'score';
- rows.sort((a,b)=>sort==='name'?String(a.c.name).localeCompare(String(b.c.name),'es'):sort==='year'?Number(b.c.year||0)-Number(a.c.year||0):Number(b.r?.score||0)-Number(a.r?.score||0));
+ rows.sort((a,b)=>{const score=Number(b.r?.score||0)-Number(a.r?.score||0);const primary=sort==='name'?String(a.c.name).localeCompare(String(b.c.name),'es'):sort==='year'?Number(b.c.year||0)-Number(a.c.year||0):score;if(primary)return primary;const order=Array.isArray(prefs.cardOrder)?prefs.cardOrder:[];const ai=order.indexOf(mrmCardKey(a)),bi=order.indexOf(mrmCardKey(b));return (ai<0?1e9:ai)-(bi<0?1e9:bi)});
  host.innerHTML=rows.map(({c,r,sagaItems,episodeTotal})=>{
   const genres=[...new Set(sagaItems.map(mrmMainGenre).filter(Boolean))].slice(0,2);
-  return `<article class="mrm-anime-card" data-open-anime="${esc(r?.name||c.name)}"><img loading="lazy" data-cover="${esc(c.name)}" alt="${esc(c.name)}"><span class="mrm-card-score">${Number(r?.score)||0}</span><div class="mrm-card-info"><strong>${esc(r?.nickname||c.name)}</strong><div class="mrm-card-meta">Saga · ${esc(c.year||'—')} · ${episodeTotal||'?'} eps</div><div class="mrm-card-genres">${genres.map(g=>`<span>${esc(g)}</span>`).join('')}</div></div></article>`;
+  const cardKey=mrmCardKey({c,r});return `<article class="mrm-anime-card" draggable="true" data-card-reorder="${esc(cardKey)}" data-open-anime="${esc(r?.name||c.name)}"><button type="button" class="mrm-card-drag-handle" data-card-drag-handle="${esc(cardKey)}" aria-label="Arrastrar tarjeta para cambiar el orden" title="Arrastrar para reordenar">⠿</button><img loading="lazy" data-cover="${esc(c.name)}" alt="${esc(c.name)}"><span class="mrm-card-score">${Number(r?.score)||0}</span><div class="mrm-card-info"><strong>${esc(r?.nickname||c.name)}</strong><div class="mrm-card-meta">Saga · ${esc(c.year||'—')} · ${episodeTotal||'?'} eps</div><div class="mrm-card-genres">${genres.map(g=>`<span>${esc(g)}</span>`).join('')}</div></div></article>`;
  }).join('')||'<div class="mrm-empty">No hay anime que coincidan con estos filtros.</div>';
  host.querySelectorAll('img[data-cover]').forEach(i=>cover(i.dataset.cover,i));
 }
@@ -12683,7 +12721,7 @@ function openMrmEditor({title,fields,onSave}){
  backdrop.addEventListener('click',e=>{if(e.target===backdrop||e.target.closest('[data-modal-cancel]'))backdrop.remove()});
  form.addEventListener('submit',e=>{e.preventDefault();const values=fields.map((_,i)=>form.elements[`f${i}`].value);if(onSave(values)!==false)backdrop.remove()});
 }
-function onPanelClick(e){const animeCard=e.target.closest('[data-open-anime]');if(animeCard){try{if(typeof renderInlineDetail==='function')renderInlineDetail(animeCard.dataset.openAnime,null);else if(typeof openCoverViewer==='function'){const img=document.createElement('img');img.className='thumb';img.dataset.animeName=animeCard.dataset.openAnime;openCoverViewer(img)}}catch(err){console.warn('MiRanking: no se pudo abrir el anime',err)}return}const folder=e.target.closest('[data-tier-open]');if(folder&&!e.target.closest('button')){const t=tierLists.find(x=>x.id===folder.dataset.tierOpen);if(t)openTierEditor(t);return}const b=e.target.closest('button');if(!b)return;
+function onPanelClick(e){if(e.target.closest('[data-card-drag-handle]'))return;const animeCard=e.target.closest('[data-open-anime]');if(animeCard){try{if(typeof renderInlineDetail==='function')renderInlineDetail(animeCard.dataset.openAnime,null);else if(typeof openCoverViewer==='function'){const img=document.createElement('img');img.className='thumb';img.dataset.animeName=animeCard.dataset.openAnime;openCoverViewer(img)}}catch(err){console.warn('MiRanking: no se pudo abrir el anime',err)}return}const folder=e.target.closest('[data-tier-open]');if(folder&&!e.target.closest('button')){const t=tierLists.find(x=>x.id===folder.dataset.tierOpen);if(t)openTierEditor(t);return}const b=e.target.closest('button');if(!b)return;
 if(b.dataset.genrePick){prefs.genre=b.dataset.genrePick;savePrefs();renderGenres();return}
 if(b.hasAttribute('data-tier-create')){openMrmEditor({title:'Crear Tier List',fields:[{label:'Nombre de la Tier List',value:'Mi Tier List'}],onSave:([name])=>{if(!name.trim())return false;const t={id:'tier_'+Date.now().toString(36),name:name.trim(),tiers:[{name:'S',color:tierColors[0],items:[]},{name:'A',color:tierColors[1],items:[]},{name:'B',color:tierColors[2],items:[]},{name:'C',color:tierColors[4],items:[]}]};tierLists.push(t);saveTiers();openTierEditor(t)}});return}
 if(b.dataset.tierOpen){const t=tierLists.find(x=>x.id===b.dataset.tierOpen);if(t)openTierEditor(t);return}
@@ -12702,6 +12740,87 @@ const card=e.target.closest('[data-open-anime]');if(card){const name=card.datase
 function onPanelInput(e){if(e.target.id==='mrmSearch'){prefs.mode==='genre'?drawGenre():drawCards()}if(e.target.id==='mrmLibSearch')drawTierLibrary()}
 function onPanelChange(e){if(['mrmGenre','mrmYear','mrmQuarter','mrmSort','mrmCardSize'].includes(e.target.id)){if(e.target.id==='mrmCardSize'){prefs.cardSize=e.target.value;savePrefs();$('mrmCardGrid')?.setAttribute('data-size',prefs.cardSize)}if(prefs.mode==='genre')drawGenre();else drawCards()}if(['mrmGenreSort'].includes(e.target.id))drawGenre();if(['mrmLibGenre','mrmLibYear','mrmLibQuarter'].includes(e.target.id))drawTierLibrary()}
 let dragData=null;function onDragStart(e){const img=e.target.closest('[data-tier-item]');const lib=e.target.closest('[data-lib-add]');if(img){dragData={name:img.dataset.tierItem,from:Number(img.dataset.fromTier),library:false};e.dataTransfer.setData('text/plain',JSON.stringify(dragData));e.dataTransfer.effectAllowed='move'}else if(lib){dragData={name:lib.dataset.libAdd,from:null,library:true};e.dataTransfer.setData('text/plain',JSON.stringify(dragData));e.dataTransfer.effectAllowed='copy'}}function onDragOver(e){if(e.target.closest('[data-tier-drop]')){e.preventDefault();e.target.closest('[data-tier-drop]').classList.add('dragover')}}function onDrop(e){const dest=e.target.closest('[data-tier-drop]');if(!dest)return;e.preventDefault();document.querySelectorAll('.mrm-tier-items').forEach(x=>x.classList.remove('dragover'));let d=dragData;try{d=d||JSON.parse(e.dataTransfer.getData('text/plain'))}catch(_){};if(!d)return;const t=tierLists.find(x=>x.id===activeTier);if(!t)return;const from=d.library?null:t.tiers[d.from],to=t.tiers[Number(dest.dataset.tierDrop)];if(!to)return;const alreadyInOther=t.tiers.some((row,idx)=>idx!==Number(dest.dataset.tierDrop)&&(row.items||[]).includes(d.name));if(alreadyInOther){if(from)from.items=from.items.filter(n=>n!==d.name);to.items.push(d.name)}else if(from)from.items=from.items.filter(n=>n!==d.name);if(!to.items.includes(d.name)){const target=e.target.closest('[data-tier-item]');if(target&&Number(target.dataset.fromTier)===Number(dest.dataset.tierDrop)){const at=to.items.indexOf(target.dataset.tierItem);to.items.splice(Math.max(0,at),0,d.name)}else to.items.push(d.name)}dragData=null;saveTiers();drawTierRows();drawTierLibrary()}
+
+function finishCardReorder(host,key){
+ if(!host)return;
+ const cards=[...host.querySelectorAll('[data-card-reorder]')];
+ const keys=cards.map(card=>card.dataset.cardReorder);
+ const at=keys.indexOf(String(key));
+ const all=mrmSagaGroups(scoredCatalog());
+ const byKey=new Map(all.map(row=>[mrmCardKey(row),row]));
+ const moved=byKey.get(String(key));
+ const neighborKey=at>0?keys[at-1]:keys[at+1];
+ const neighbor=byKey.get(String(neighborKey));
+ if(moved?.r&&neighbor?.r&&Number.isFinite(Number(neighbor.r.score))){moved.r.score=Number(neighbor.r.score);save()}
+ const previous=Array.isArray(prefs.cardOrder)?prefs.cardOrder:[];
+ prefs.cardOrder=keys.concat(previous.filter(item=>!keys.includes(item)));
+ savePrefs();
+ const sort=$('mrmSort');if(sort)sort.value='score';
+ drawCards();
+}
+const mrmOriginalCardDragStart=onDragStart;
+onDragStart=function(e){
+ const card=e.target.closest('[data-card-reorder]');
+ if(card){dragData={kind:'mrm-card',key:card.dataset.cardReorder};e.dataTransfer.setData('text/plain',JSON.stringify(dragData));e.dataTransfer.effectAllowed='move';card.classList.add('mrm-card-dragging');return}
+ mrmOriginalCardDragStart.call(this,e);
+};
+const mrmOriginalCardDragOver=onDragOver;
+onDragOver=function(e){
+ const card=e.target.closest('[data-card-reorder]');
+ if(card&&dragData?.kind==='mrm-card'){e.preventDefault();e.dataTransfer.dropEffect='move';card.classList.add('mrm-card-drop-target');return}
+ mrmOriginalCardDragOver.call(this,e);
+};
+const mrmOriginalCardDrop=onDrop;
+onDrop=function(e){
+ let drag=dragData;
+ try{const transfer=JSON.parse(e.dataTransfer.getData('text/plain'));if(transfer?.kind==='mrm-card')drag=transfer}catch(_){}
+ const target=e.target.closest('[data-card-reorder]');
+ if(!target||drag?.kind!=='mrm-card'){mrmOriginalCardDrop.call(this,e);return}
+ e.preventDefault();
+ const host=$('mrmCardGrid');
+ const source=[...(host?.querySelectorAll('[data-card-reorder]')||[])].find(card=>card.dataset.cardReorder===drag.key);
+ if(source&&source!==target){
+  const rect=target.getBoundingClientRect(),after=e.clientX>rect.left+rect.width/2;
+  if(after)target.after(source);else target.before(source);
+  finishCardReorder(host,drag.key);
+ }
+ host?.querySelectorAll('.mrm-card-drop-target,.mrm-card-dragging').forEach(card=>card.classList.remove('mrm-card-drop-target','mrm-card-dragging'));
+ dragData=null;
+};
+function onCardDragEnd(e){e.target.closest('[data-card-reorder]')?.classList.remove('mrm-card-dragging');document.querySelectorAll('.mrm-card-drop-target').forEach(card=>card.classList.remove('mrm-card-drop-target'));if(dragData?.kind==='mrm-card')dragData=null}
+let mrmCardPointer=null;
+function onCardPointerDown(e){
+ const handle=e.target.closest('[data-card-drag-handle]');if(!handle||e.pointerType==='mouse')return;
+ const card=handle.closest('[data-card-reorder]');if(!card)return;
+ mrmCardPointer={key:card.dataset.cardReorder,card,handle,pointerId:e.pointerId,moved:false,x:e.clientX,y:e.clientY};
+ try{handle.setPointerCapture(e.pointerId)}catch(_){}
+ e.preventDefault();
+}
+function onCardPointerMove(e){
+ const state=mrmCardPointer;if(!state||e.pointerId!==state.pointerId)return;
+ if(!state.moved&&Math.hypot(e.clientX-state.x,e.clientY-state.y)<7)return;
+ state.moved=true;state.card.classList.add('mrm-card-dragging');e.preventDefault();
+ const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-card-reorder]');
+ if(!target||target===state.card)return;
+ const rect=target.getBoundingClientRect(),after=e.clientX>rect.left+rect.width/2;
+ if(after&&target.nextElementSibling!==state.card)target.after(state.card);
+ else if(!after&&target.previousElementSibling!==state.card)target.before(state.card);
+}
+function onCardPointerUp(e){
+ const state=mrmCardPointer;if(!state||e.pointerId!==state.pointerId)return;
+ if(state.moved){e.preventDefault();finishCardReorder($('mrmCardGrid'),state.key)}
+ state.card.classList.remove('mrm-card-dragging');
+ try{state.handle.releasePointerCapture(e.pointerId)}catch(_){}
+ mrmCardPointer=null;
+}
+function onCardPointerCancel(e){const state=mrmCardPointer;if(!state||e.pointerId!==state.pointerId)return;state.card.classList.remove('mrm-card-dragging');mrmCardPointer=null}
+function onCardKeyboardMove(e){
+ const handle=e.target.closest('[data-card-drag-handle]');if(!handle||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+ const host=$('mrmCardGrid'),card=handle.closest('[data-card-reorder]'),cards=[...(host?.querySelectorAll('[data-card-reorder]')||[])],at=cards.indexOf(card),next=cards[at+(e.key==='ArrowLeft'?-1:1)];
+ if(!next)return;e.preventDefault();if(e.key==='ArrowLeft')next.before(card);else next.after(card);
+ const key=card.dataset.cardReorder;finishCardReorder(host,key);host.querySelector('[data-card-drag-handle="'+CSS.escape(key)+'"]')?.focus();
+}
+function observeLists(){
 function observeLists(){
  const tryMount=()=>{
   if(prefs.mode!=='lists'||!$('mrModePanel')?.classList.contains('active'))return;
@@ -12856,5 +12975,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 
 <style id="mr-ui-polish-cascade">@import url("/ui-polish.css");</style>
+<script src="/navigation-improvements.js" defer></script>
 </body>
 </html>
