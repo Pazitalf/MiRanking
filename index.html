@@ -10041,20 +10041,23 @@ let socialProfileSyncErrorMessage='';
     socialResolveCovers(el);socialDecorateTitles(el);
   }
 
+  let socialGlobalAnimeRequestId=0;
   async function socialRenderAnimeRankingGlobal(q=''){
+    const requestId=++socialGlobalAnimeRequestId;
     const el=$('socialAnimeRank');
     if(!el)return;
     const query=String(q||'').trim().toLowerCase();
     if(!sb){
-      el.innerHTML='<div class="social-empty">No se pudo conectar con el ranking global.</div>';
+      el.innerHTML='<div class="social-empty">No se pudo conectar con el ranking global.<button type="button" data-social-global-retry>Reintentar</button></div>';
       return;
     }
 
     const minVotes=Math.max(1,Number($('socialAnimeMinVotes')?.value||1));
-    if(session?.user)await socialLoadBlocks();else socialCache.blocked=[];
     el.innerHTML='<div class="social-empty">Cargando ranking global…</div>';
 
     try{
+      if(session?.user)await socialLoadBlocks();else socialCache.blocked=[];
+      if(requestId!==socialGlobalAnimeRequestId)return;
       // IMPORTANTE: Global NO lee social_scores directamente.
       // Supabase calcula el agregado con SECURITY DEFINER y devuelve únicamente
       // saga_id + puntuación global + cantidad de votos. Así todas las cuentas
@@ -10064,6 +10067,7 @@ let socialProfileSyncErrorMessage='';
         p_limit:200
       });
       if(r.error)throw r.error;
+      if(requestId!==socialGlobalAnimeRequestId)return;
 
       let ranked=(r.data||[]).map(x=>({
         saga_id:String(x.saga_id||''),
@@ -10119,6 +10123,7 @@ let socialProfileSyncErrorMessage='';
         const pm=new Map(profiles.map(x=>[x.id,x]));
         reviews=reviews.map(x=>({...x,likeCount:likeCounts.get(x.id)||0,dislikeCount:dislikeCounts.get(x.id)||0,likedByMe:likedByMe.has(x.id),dislikedByMe:dislikedByMe.has(x.id),profile:pm.get(x.user_id)||{}}));
       }
+      if(requestId!==socialGlobalAnimeRequestId)return;
       // Guardamos las opiniones por saga para que 'Mostrar más' no tenga que
       // reconstruir todo Global ni colapsar temporalmente el documento.
       for(const x of ranked){
@@ -10132,6 +10137,7 @@ let socialProfileSyncErrorMessage='';
         if(ids.length&&window.miRankingBadges){
           const profilesForBadges=reviews.map(rv=>rv.profile||{}).filter(p=>p.id);
           await window.miRankingBadges.load(ids,profilesForBadges);
+          if(requestId!==socialGlobalAnimeRequestId)return;
           el.querySelectorAll('.social-global-review-user[data-global-review-user]').forEach(author=>{
             const uid=author.dataset.globalReviewUser;
             if(!uid||author.querySelector('.mr121-badge-row'))return;
@@ -10142,7 +10148,7 @@ let socialProfileSyncErrorMessage='';
       }catch(badgeError){console.warn('MiRanking Global: no se pudieron aplicar insignias',badgeError)}
     }catch(err){
       console.error('MiRanking Global RPC:',err);
-      el.innerHTML=`<div class="social-empty">No se pudo cargar el ranking global.<small style="display:block;margin-top:8px;opacity:.75">${socialEsc(err?.message||String(err))}</small><small style="display:block;margin-top:5px;opacity:.65">Ejecutá el SQL de MiRanking Global en Supabase y volvé a abrir esta sección.</small></div>`;
+      if(requestId===socialGlobalAnimeRequestId)el.innerHTML='<div class="social-empty">No se pudo cargar el ranking global. Revisá tu conexión y volvé a intentarlo.<button type="button" data-social-global-retry>Reintentar</button></div>';
     }
   }
   async function socialRefresh(){
@@ -10367,6 +10373,8 @@ let socialProfileSyncErrorMessage='';
     $('socialEditProfile')?.addEventListener('click',()=>openProfileEditor());$('socialOpenSettings')?.addEventListener('click',()=>{document.getElementById('socialPanel')?.classList.remove('open');document.getElementById('morePanel')?.classList.add('open')});
     $('socialUserSearchBtn')?.addEventListener('click',socialSearchUsers);$('socialUserSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter')socialSearchUsers()});$('socialUserResults')?.addEventListener('click',async e=>{const a=e.target.closest('[data-social-add]'),b=e.target.closest('[data-social-accept]'),rej=e.target.closest('[data-social-reject]'),rem=e.target.closest('[data-social-remove]'),can=e.target.closest('[data-social-cancel]'),fo=e.target.closest('[data-social-follow]'),un=e.target.closest('[data-social-unfollow]'),v=e.target.closest('[data-social-view]');if(a)await socialAddFriend(a.dataset.socialAdd);if(b)await socialAcceptFriend(b.dataset.socialAccept);if(rej)await socialRejectFriend(rej.dataset.socialReject);if(rem)await socialRemoveFriend(rem.dataset.socialRemove);if(can)await socialCancelFriend(can.dataset.socialCancel);if(fo)await socialFollow(fo.dataset.socialFollow);if(un)await socialUnfollow(un.dataset.socialUnfollow);if(v)await socialViewProfile(v.dataset.socialView)});$('socialFriendRequests')?.addEventListener('click',async e=>{const b=e.target.closest('[data-social-accept]'),rej=e.target.closest('[data-social-reject]'),v=e.target.closest('[data-social-view]');if(b)await socialAcceptFriend(b.dataset.socialAccept);if(rej)await socialRejectFriend(rej.dataset.socialReject);if(v)await socialViewProfile(v.dataset.socialView)});$('socialFriendList')?.addEventListener('click',async e=>{const rem=e.target.closest('[data-social-remove]'),v=e.target.closest('[data-social-view]'),d=e.target.closest('[data-friend-detail]');if(rem)await socialRemoveFriend(rem.dataset.socialRemove);if(v)await socialViewProfile(v.dataset.socialView);if(d)await socialOpenFriendDetail(d.dataset.friendDetail,d)});$('socialFriendDetailClose')?.addEventListener('click',()=>{if($('socialFriendDetailCard'))$('socialFriendDetailCard').style.display='none'});$('socialFriendDetailCard')?.addEventListener('click',async e=>{const a=e.target.closest('[data-social-add]'),b=e.target.closest('[data-social-accept]'),fo=e.target.closest('[data-social-follow]'),un=e.target.closest('[data-social-unfollow]');if(a){await socialAddFriend(a.dataset.socialAdd);await socialViewProfile(a.dataset.socialAdd)}if(b){await socialAcceptFriend(b.dataset.socialAccept);await socialViewProfile($('socialFriendDetailTitle')?.dataset.friendUid||'')}if(fo){await socialFollow(fo.dataset.socialFollow);await socialViewProfile(fo.dataset.socialFollow)}if(un){await socialUnfollow(un.dataset.socialUnfollow);await socialViewProfile(un.dataset.socialUnfollow)}});
     $('socialAnimeSearchBtn')?.addEventListener('click',()=>socialRenderAnimeRankingGlobal($('socialAnimeSearch')?.value||''));$('socialAnimeSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter')socialRenderAnimeRankingGlobal($('socialAnimeSearch')?.value||'')});$('socialPodiumBtn')?.addEventListener('click',async()=>{const podium=$('socialGlobalPodium');const btn=$('socialPodiumBtn');if(!podium)return;const isOpen=podium.style.display!=='none';if(isOpen){podium.style.display='none';btn?.setAttribute('aria-expanded','false');btn?.setAttribute('title','Mostrar ranking de perfiles');btn?.setAttribute('aria-label','Mostrar ranking de perfiles');return;}podium.style.display='block';btn?.setAttribute('aria-expanded','true');btn?.setAttribute('title','Ocultar ranking de perfiles');btn?.setAttribute('aria-label','Ocultar ranking de perfiles');await socialRenderGlobalPodium();});$('socialAnimeRank')?.addEventListener('click',async e=>{
+      const retry=e.target.closest('[data-social-global-retry]');
+      if(retry){e.preventDefault();await socialRenderAnimeRankingGlobal($('socialAnimeSearch')?.value||'');return;}
       const like=e.target.closest('[data-global-like]');
       if(like){e.preventDefault();e.stopPropagation();await socialToggleLike(like.dataset.globalLike);return;}
       const dislike=e.target.closest('[data-global-dislike]');
@@ -10689,17 +10697,23 @@ $('socialPublicProfileCard')?.addEventListener('click',async e=>{const a=e.targe
     }
   
     
-let mr120GlobalListRows=[];
+let mr120GlobalListRows=[],mr120GlobalListRequestId=0;
+function mr120ShowGlobalListError(host){
+ host.innerHTML='<div class="mr120-empty">No se pudieron cargar las listas públicas. Revisá tu conexión y volvé a intentarlo.<button type="button" data-mr120-global-retry>Reintentar</button></div>';
+}
 async function mr120LoadGlobalLists(){
  const host=mr120$('socialGlobalListsList');if(!host)return;
- if(!sb){host.innerHTML='<div class="mr120-empty">No se pudo conectar con las listas públicas.</div>';return}
+ const requestId=++mr120GlobalListRequestId;
+ if(!sb){mr120GlobalListRows=[];mr120ShowGlobalListError(host);return}
  host.innerHTML='<div class="mr120-empty">Cargando listas públicas…</div>';
  const sort=mr120$('socialGlobalListsSort')?.value||'likes';
- const result=await sb.rpc('miranking_global_public_lists',{p_sort:sort,p_limit:80});
- if(result.error){host.innerHTML='<div class="mr120-empty">No se pudieron cargar las listas. Aplicá MiRanking_1.123_global_lists.sql en Supabase y revisá que exista social_lists.</div>';console.warn('MiRanking listas Global:',result.error);return}
- mr120GlobalListRows=result.data||[];
- if(!mr120GlobalListRows.length){host.innerHTML='<div class="mr120-empty">Todavía no hay listas públicas.</div>';return}
- host.innerHTML='<div class="mr120-grid">'+mr120GlobalListRows.map(row=>{
+ try{
+  const result=await sb.rpc('miranking_global_public_lists',{p_sort:sort,p_limit:80});
+  if(requestId!==mr120GlobalListRequestId)return;
+  if(result.error)throw result.error;
+  mr120GlobalListRows=Array.isArray(result.data)?result.data:[];
+  if(!mr120GlobalListRows.length){host.innerHTML='<div class="mr120-empty">Todavía no hay listas públicas.</div>';return}
+  host.innerHTML='<div class="mr120-grid">'+mr120GlobalListRows.map(row=>{
   const name=String(row.display_name||row.username||'Usuario');
   const initial=name.trim().charAt(0).toUpperCase()||'?';
   const avatar=row.avatar?'<img src="'+mr120Esc(row.avatar)+'" alt="">':mr120Esc(initial);
@@ -10712,6 +10726,12 @@ async function mr120LoadGlobalLists(){
   const date=row.created_at?new Date(row.created_at).toLocaleDateString('es-AR'):'';
   return '<article class="mr120-list-card mr120-global-list-card"><h4>'+mr120Esc(row.title||'Lista sin título')+'</h4><p class="mr120-muted">'+mr120Esc(row.description||'')+'</p><div class="mr120-muted">'+count+' anime · '+mr120Esc(date)+' · '+likes+' likes</div><div class="mr120-list-author"><span class="mr120-list-author-avatar">'+avatar+'</span><span class="mr120-list-author-name">'+mr120Esc(name)+'<small class="mr120-list-author-handle">@'+mr120Esc(row.username||name)+'</small></span></div><div class="mr120-actions"><button type="button" data-mr120-global-open="'+mr120Esc(row.id)+'">Ver lista</button><button type="button" data-mr120-global-like="'+mr120Esc(row.id)+'" aria-pressed="'+String(liked)+'" title="'+mr120Esc(title)+'" '+(disabled?'disabled':'')+'>'+(liked?'♥':'♡')+' Me gusta · '+likes+'</button></div></article>';
  }).join('')+'</div>';
+ }catch(err){
+  if(requestId!==mr120GlobalListRequestId)return;
+  mr120GlobalListRows=[];
+  console.error('MiRanking Global lists:',err);
+  mr120ShowGlobalListError(host);
+ }
 }
 function mr120OpenGlobalList(row){
  const host=mr120$('socialGlobalListsList');if(!host||!row)return;
@@ -10720,7 +10740,7 @@ function mr120OpenGlobalList(row){
  host.innerHTML='<div class="mr120-global-list-detail"><div class="mr120-toolbar"><button type="button" data-mr120-global-back>← Volver a las listas</button><span class="mr120-muted">'+mr120Esc(author)+' · '+items.length+' anime</span></div><h3>'+mr120Esc(row.title||'Lista sin título')+'</h3><p class="mr120-muted">'+mr120Esc(row.description||'')+'</p><div class="mr120-global-list-items">'+(items.length?items.map((item,index)=>mr120ListToHtmlItem(item,index,false)).join(''):'<div class="mr120-empty">Esta lista todavía no tiene anime.</div>')+'</div></div>';
  mr120ResolveListCovers(host);
 }
-function mr120InitUIEvents(){ mr120$('socialGlobalListsSort')?.addEventListener('change',mr120LoadGlobalLists); mr120$('socialGlobalListsRefresh')?.addEventListener('click',mr120LoadGlobalLists); mr120$('navMore')?.addEventListener('click',()=>setTimeout(mr120LoadGlobalLists,120)); document.addEventListener('click',async ev=>{const open=ev.target.closest('[data-mr120-global-open]');if(open){const row=mr120GlobalListRows.find(item=>String(item.id)===String(open.dataset.mr120GlobalOpen));if(row)mr120OpenGlobalList(row);return}if(ev.target.closest('[data-mr120-global-back]')){await mr120LoadGlobalLists();return}const like=ev.target.closest('[data-mr120-global-like]');if(like){const row=mr120GlobalListRows.find(item=>String(item.id)===String(like.dataset.mr120GlobalLike));if(!row||!session?.user)return;like.disabled=true;const next=row.liked_by_me!==true;const result=await sb.rpc('miranking_set_public_list_like',{p_list_id:row.id,p_liked:next});if(result.error){console.warn('MiRanking like de lista:',result.error);like.disabled=false;return}await mr120LoadGlobalLists()}}); const oldApply=window.applyLanguage;if(typeof oldApply==='function'&&!oldApply.__mr120Wrapped){const wrapper=function(){const r=oldApply.apply(this,arguments);try{mr120ApplyLanguage()}catch(e){}return r};wrapper.__mr120Wrapped=true;window.applyLanguage=wrapper;}
+function mr120InitUIEvents(){ mr120$('socialGlobalListsSort')?.addEventListener('change',mr120LoadGlobalLists); mr120$('socialGlobalListsRefresh')?.addEventListener('click',mr120LoadGlobalLists); mr120$('navMore')?.addEventListener('click',()=>setTimeout(mr120LoadGlobalLists,120)); document.addEventListener('click',async ev=>{const retry=ev.target.closest('[data-mr120-global-retry]');if(retry){ev.preventDefault();await mr120LoadGlobalLists();return}const open=ev.target.closest('[data-mr120-global-open]');if(open){const row=mr120GlobalListRows.find(item=>String(item.id)===String(open.dataset.mr120GlobalOpen));if(row)mr120OpenGlobalList(row);return}if(ev.target.closest('[data-mr120-global-back]')){await mr120LoadGlobalLists();return}const like=ev.target.closest('[data-mr120-global-like]');if(like){const row=mr120GlobalListRows.find(item=>String(item.id)===String(like.dataset.mr120GlobalLike));if(!row||!session?.user)return;like.disabled=true;const next=row.liked_by_me!==true;const result=await sb.rpc('miranking_set_public_list_like',{p_list_id:row.id,p_liked:next});if(result.error){console.warn('MiRanking like de lista:',result.error);like.disabled=false;return}await mr120LoadGlobalLists()}}); const oldApply=window.applyLanguage;if(typeof oldApply==='function'&&!oldApply.__mr120Wrapped){const wrapper=function(){const r=oldApply.apply(this,arguments);try{mr120ApplyLanguage()}catch(e){}return r};wrapper.__mr120Wrapped=true;window.applyLanguage=wrapper;}
   
     }
   
