@@ -91,7 +91,7 @@ function makeRuntime(options={}){
   });
   let code='let socialBlocksRequestId=0;let socialGlobalAnimeRequestId=0;let socialGlobalPodiumRequestId=0;let mr120GlobalListRows=[],mr120GlobalListRequestId=0;';
   code+='\n'+[fn.ensure,fn.rows,fn.canShow,fn.animeCurrent,fn.podiumCurrent,fn.updateReaction,fn.reactionToggle,fn.toggleLike,fn.toggleDislike,fn.badge,fn.blocks,fn.painter,fn.anime,fn.podium,fn.listEvents,fn.listRows,fn.listError,fn.lists].join('\n');
-  code+='\nthis.api={socialLoadBlocks,socialGlobalReadRows,socialCanDisplayGlobalReviews,socialGlobalBadgeHtml,socialUpdateGlobalReactionButton,socialToggleGlobalReaction,socialToggleLike,socialToggleDislike,socialPaintGlobalAnime,socialRenderAnimeRankingGlobal,socialRenderGlobalPodium,mr120InitUIEvents,mr120GlobalListsFromResponse,mr120LoadGlobalLists};';
+  code+='\nthis.api={socialLoadBlocks,socialGlobalReadRows,socialCanDisplayGlobalReviews,socialGlobalBadgeHtml,socialUpdateGlobalReactionButton,socialToggleGlobalReaction,socialToggleLike,socialToggleDislike,socialPaintGlobalAnime,socialRenderAnimeRankingGlobal,socialRetryGlobalAnime,socialRenderGlobalPodium,mr120InitUIEvents,mr120GlobalListsFromResponse,mr120LoadGlobalLists};';
   vm.runInContext(code,context,{filename:'production-global-functions.js'});
   return{context,anime,lists,podium,wrap,logs,documentListeners,likeBtn:contextLikeBtn,dislikeBtn:contextDislikeBtn,loginButton};
 }
@@ -248,6 +248,24 @@ test('opiniones vacías son distintas de error técnico y respuesta malformada',
     assert.doesNotMatch(failed.anime.innerHTML,/Todavía no hay opiniones para este anime/);
     assert.ok(failed.logs.error.some(x=>x[0]==='MiRanking Global opiniones:'));
   }
+});
+
+test('opiniones con error técnico se recuperan mediante Reintentar',async()=>{
+  let attempts=0;
+  const client=makeClient({rpc:name=>{
+    if(name==='miranking_global_anime_ranking')return rank();
+    if(name==='miranking_public_global_reviews')return ++attempts===1?{data:null,error:new Error('temporary')}:{data:[review('author','review-1')],error:null};
+    return{data:[],error:null};
+  }});
+  const runtime=makeRuntime({sb:client.client});
+  await runtime.context.api.socialRenderAnimeRankingGlobal('frieren');
+  assert.match(runtime.anime.innerHTML,/No se pudieron cargar las opiniones temporalmente/);
+  assert.match(runtime.anime.innerHTML,/data-social-global-retry/);
+  assert.match(html,/const retry=e\.target\.closest\('\[data-social-global-retry\]'\)[\s\S]*?socialRetryGlobalAnime\(\)/);
+  await runtime.context.api.socialRetryGlobalAnime();
+  assert.match(runtime.anime.innerHTML,/Opinion pública de prueba/);
+  assert.equal(attempts,2);
+  assert.equal(client.calls.rpc.filter(x=>x.name==='miranking_global_anime_ranking').length,2);
 });
 
 test('fallos auxiliares de reacciones conservan opiniones y muestran conteos independientes',async()=>{
