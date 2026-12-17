@@ -1,0 +1,64 @@
+name: MiRanking isolated PostgreSQL validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'MiRanking_1.124_public_reviews.sql'
+      - 'tests/**'
+      - '.github/workflows/postgres-isolated.yml'
+  push:
+    branches: [codex/global-sections-recovery]
+    paths:
+      - 'index.html'
+      - 'MiRanking_1.124_public_reviews.sql'
+      - 'tests/**'
+      - '.github/workflows/postgres-isolated.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: miranking_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d miranking_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGDATABASE: miranking_test
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - name: Check out the PR commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Bootstrap disposable Supabase-compatible schema
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres-bootstrap.sql
+
+      - name: Apply the proposed migration to disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f MiRanking_1.124_public_reviews.sql
+
+      - name: Check grants, policies, function owners and search paths
+        run: psql -v ON_ERROR_STOP=1 -f tests/public-reviews-permissions.sql
+
+      - name: Run transactional functional fixtures
+        run: psql -v ON_ERROR_STOP=1 -f tests/public-reviews-functional.sql
+
+      - name: Run frontend regression tests
+        run: node --test tests/global-sections.test.cjs
