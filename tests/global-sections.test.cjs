@@ -353,6 +353,7 @@ test('migración limita roles, RLS, moderación, IDs anónimos y funciones RPC',
   assert.match(m,/miranking_get_shared_list\(p_token text\)/);
   assert.match(m,/miranking_list_reactor_likes_insert/);
   assert.match(m,/CREATE ROLE miranking_block_manager[\s\S]*NOBYPASSRLS/);
+  assert.equal((m.match(/GRANT CREATE ON SCHEMA public TO/g)||[]).length,1);
   assert.match(m,/ALTER FUNCTION public\.miranking_global_public_lists[\s\S]*OWNER TO miranking_public_lists_reader/);
   assert.match(m,/ALTER FUNCTION public\.miranking_set_public_list_like[\s\S]*OWNER TO miranking_list_reactor/);
   assert.match(m,/GRANT EXECUTE ON FUNCTION public\.miranking_public_global_reviews[\s\S]*TO anon, authenticated/);\n  const createGrant=m.indexOf('GRANT CREATE ON SCHEMA public TO'),firstOwnerChange=m.indexOf('ALTER FUNCTION public.miranking_global_anime_ranking'),createRevoke=m.indexOf('REVOKE CREATE ON SCHEMA public FROM'),commit=m.lastIndexOf('COMMIT;');\n  assert.ok(createGrant>=0&&firstOwnerChange>createGrant&&createRevoke>firstOwnerChange&&commit>createRevoke,'temporary schema CREATE ends before transaction commit');\n  const permissionSql=fs.readFileSync(path.join(__dirname,'public-reviews-permissions.sql'),'utf8');\n  assert.match(permissionSql,/has_schema_privilege\\(v_reader,'public','CREATE'\\)[\\s\\S]*dedicated RPC role retains CREATE on public/);
