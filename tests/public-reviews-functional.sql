@@ -109,7 +109,7 @@ SET LOCAL ROLE anon;
 SELECT pg_catalog.set_config('request.jwt.claim.sub','',true);
 SELECT pg_catalog.set_config('request.jwt.claims','{}',true);
 DO $anon_checks$
-DECLARE v_count integer;
+DECLARE v_count integer; v_row record; v_json jsonb; v_denied boolean := false;
 BEGIN
   BEGIN
     PERFORM 1 FROM public.social_reviews LIMIT 1;
@@ -119,6 +119,11 @@ BEGIN
   BEGIN
     PERFORM 1 FROM public.profiles LIMIT 1;
     RAISE EXCEPTION 'anon unexpectedly read profiles directly';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM 1 FROM public.social_lists LIMIT 1;
+    RAISE EXCEPTION 'anon unexpectedly read social_lists directly';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 
@@ -140,37 +145,132 @@ BEGIN
   SELECT count(*) INTO v_count FROM public.miranking_global_public_lists('recent',100)
   WHERE id='f1240000-0000-4000-8000-000000000201'::uuid;
   IF v_count <> 1 THEN RAISE EXCEPTION 'public list RPC did not return its public fixture'; END IF;
+  SELECT to_jsonb(l) INTO v_json FROM public.miranking_global_public_lists('recent',100) AS l
+  WHERE id='f1240000-0000-4000-8000-000000000201'::uuid;
+  IF v_json ? 'token' OR v_json ? 'user_id' OR v_json->>'owned_by_me' <> 'false'
+     OR v_json->>'liked_by_me' <> 'false' THEN
+    RAISE EXCEPTION 'anonymous public-list projection exposed a token, owner ID, or authenticated state';
+  END IF;
   IF EXISTS (SELECT 1 FROM public.miranking_global_public_lists('recent',100)
       WHERE visibility <> 'public') THEN RAISE EXCEPTION 'global lists returned non-public rows'; END IF;
-  SELECT count(*) INTO v_count FROM public.miranking_get_shared_list('pr1-list-link-token-20261217-1');
+  SELECT * INTO v_row FROM public.miranking_get_shared_list('pr1-list-link-token-20261217-1');
+  GET DIAGNOSTICS v_count = ROW_COUNT;
   IF v_count <> 1 THEN RAISE EXCEPTION 'anon could not read a link list by its token'; END IF;
+  IF v_row.list_id IS NOT NULL OR v_row.is_owner IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'anonymous shared-list RPC exposed an internal list ID or owner state';
+  END IF;
+  IF to_jsonb(v_row) ? 'token' OR to_jsonb(v_row) ? 'user_id' OR to_jsonb(v_row) ? 'author_id' THEN
+    RAISE EXCEPTION 'anonymous shared-list projection exposed internal identity fields';
+  END IF;
   SELECT count(*) INTO v_count FROM public.miranking_get_shared_list('pr1-list-private-token-20261217-1');
   IF v_count <> 0 THEN RAISE EXCEPTION 'anon read a private list'; END IF;
-  SELECT count(*) INTO v_count FROM public.social_lists WHERE visibility='link';
-  IF v_count <> 0 THEN RAISE EXCEPTION 'anon enumerated link lists outside the token RPC'; END IF;
 END
 $anon_checks$;
 
--- Regression for miranking_get_shared_list's SELECT of the whole composite row.
--- PostgreSQL requires SELECT on every current column for this expression.
+DO $public_parameter_checks$
+DECLARE v_denied boolean;
+BEGIN
+  v_denied := false;
+  BEGIN
+    PERFORM 1 FROM public.miranking_public_global_reviews(NULL,100);
+  EXCEPTION WHEN invalid_parameter_value THEN v_denied := true;
+  END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'public reviews accepted a null saga filter'; END IF;
+
+  v_denied := false;
+  BEGIN
+    PERFORM 1 FROM public.miranking_public_global_reviews(ARRAY[''],100);
+  EXCEPTION WHEN invalid_parameter_value THEN v_denied := true;
+  END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'public reviews accepted an empty saga ID'; END IF;
+
+  v_denied := false;
+  BEGIN
+    PERFORM 1 FROM public.miranking_public_global_reviews(ARRAY[repeat('x',201)],100);
+  EXCEPTION WHEN invalid_parameter_value THEN v_denied := true;
+  END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'public reviews accepted an oversized saga ID'; END IF;
+
+  v_denied := false;
+  BEGIN
+    PERFORM 1 FROM public.miranking_public_global_reviews(ARRAY['fixture-ranking-1c8a00'],10001);
+  EXCEPTION WHEN invalid_parameter_value THEN v_denied := true;
+  END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'public reviews accepted an oversized result limit'; END IF;
+
+  v_denied := false;
+  BEGIN
+    PERFORM 1 FROM public.miranking_public_global_podium(11);
+  EXCEPTION WHEN invalid_parameter_value THEN v_denied := true;
+  END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'public Podium accepted an oversized result limit'; END IF;
+END
+$public_parameter_checks$;
+
+-- Regression: the safe projection succeeds with column grants, but selecting
+-- the social_lists composite row fails because the role lacks updated_at.
 RESET ROLE;
 SET LOCAL ROLE miranking_public_lists_reader;
 DO $list_reader_checks$
-DECLARE v_list public.social_lists%ROWTYPE; v_denied boolean := false;
+DECLARE v_id uuid; v_title text; v_denied boolean := false; v_bio_denied boolean := false;
 BEGIN
-  SELECT l INTO v_list FROM public.social_lists AS l
+  SELECT l.id,l.title INTO v_id,v_title FROM public.social_lists AS l
   WHERE l.token='pr1-list-link-token-20261217-1';
-  IF v_list.id IS NULL OR v_list.title <> 'Fixture link list' THEN
-    RAISE EXCEPTION 'column grants/RLS did not permit the shared-list whole-row select';
+  IF v_id IS NULL OR v_title <> 'Fixture link list' THEN
+    RAISE EXCEPTION 'column grants/RLS did not permit the safe shared-list projection';
+  END IF;
+  BEGIN
+    PERFORM l FROM public.social_lists AS l
+    WHERE l.token='pr1-list-link-token-20261217-1';
+  EXCEPTION WHEN insufficient_privilege THEN v_denied := true;
+  END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'public-list reader unexpectedly selected a whole social_lists row';
   END IF;
   BEGIN
     PERFORM p.bio FROM public.profiles AS p
     WHERE p.id='f1240000-0000-4000-8000-000000000001'::uuid;
-  EXCEPTION WHEN insufficient_privilege THEN v_denied := true;
+  EXCEPTION WHEN insufficient_privilege THEN v_bio_denied := true;
   END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'public-list reader accessed private profile bio'; END IF;
+  IF NOT v_bio_denied THEN RAISE EXCEPTION 'public-list reader accessed private profile bio'; END IF;
 END
 $list_reader_checks$;
+
+-- Auxiliary reaction aggregates fail independently of valid opinion rows.
+RESET ROLE;
+REVOKE SELECT (review_id,user_id) ON public.social_review_likes FROM miranking_public_reviews_reader;
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','f1240000-0000-4000-8000-000000000003',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"f1240000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+DO $like_failure_check$
+DECLARE v_row record;
+BEGIN
+  SELECT * INTO v_row FROM public.miranking_public_global_reviews(ARRAY['fixture-ranking-1c8a00'],100)
+  WHERE saga_id='fixture-ranking-1c8a00';
+  IF v_row.review_id IS NULL OR v_row.likes_available IS DISTINCT FROM false
+     OR v_row.dislikes_available IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'like query failure hid the valid opinion or was not reported independently';
+  END IF;
+END
+$like_failure_check$;
+RESET ROLE;
+GRANT SELECT (review_id,user_id) ON public.social_review_likes TO miranking_public_reviews_reader;
+REVOKE SELECT (review_id,user_id) ON public.social_review_dislikes FROM miranking_public_reviews_reader;
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('request.jwt.claim.sub','f1240000-0000-4000-8000-000000000003',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"f1240000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+DO $dislike_failure_check$
+DECLARE v_row record;
+BEGIN
+  SELECT * INTO v_row FROM public.miranking_public_global_reviews(ARRAY['fixture-ranking-1c8a00'],100)
+  WHERE saga_id='fixture-ranking-1c8a00';
+  IF v_row.review_id IS NULL OR v_row.likes_available IS DISTINCT FROM true
+     OR v_row.dislikes_available IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'dislike query failure hid the valid opinion or was not reported independently';
+  END IF;
+END
+$dislike_failure_check$;
+RESET ROLE;
+GRANT SELECT (review_id,user_id) ON public.social_review_dislikes TO miranking_public_reviews_reader;
 
 -- Authenticated owner visibility, reactions, list likes, ranking, badges, and blocks.
 RESET ROLE;
@@ -182,6 +282,14 @@ DECLARE
   v_count integer;
   v_row record;
 BEGIN
+  BEGIN
+    PERFORM 1 FROM public.miranking_toggle_global_review_reaction(
+      'f1240000-0000-4000-8000-000000000101'::uuid,'invalid'
+    );
+    RAISE EXCEPTION 'review reaction accepted an invalid value';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+
   SELECT count(*) INTO v_count FROM public.social_reviews
   WHERE id IN ('f1240000-0000-4000-8000-000000000110'::uuid,'f1240000-0000-4000-8000-000000000111'::uuid);
   IF v_count <> 0 THEN RAISE EXCEPTION 'third party read a pending/rejected review'; END IF;
@@ -204,6 +312,13 @@ BEGIN
 
   PERFORM pg_catalog.set_config('request.jwt.claim.sub','f1240000-0000-4000-8000-000000000003',true);
   PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"f1240000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+  SELECT count(*) INTO v_count FROM public.social_review_likes
+  WHERE review_id='f1240000-0000-4000-8000-000000000101'::uuid;
+  IF v_count <> 1 OR EXISTS (SELECT 1 FROM public.social_review_likes
+      WHERE review_id='f1240000-0000-4000-8000-000000000101'::uuid
+        AND user_id<>'f1240000-0000-4000-8000-000000000003'::uuid) THEN
+    RAISE EXCEPTION 'authenticated direct reaction read exposes another reactor';
+  END IF;
   SELECT * INTO v_row FROM public.miranking_public_global_reviews(ARRAY['fixture-ranking-1c8a00'],100)
   WHERE review_id='f1240000-0000-4000-8000-000000000101'::uuid;
   IF v_row.review_id IS NULL OR v_row.author_id IS NULL
@@ -215,6 +330,20 @@ BEGIN
   IF v_row.badge_rank <> 'bronze' OR v_row.badge_creator IS DISTINCT FROM true
      OR v_row.badge_moderator IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'approved-review badge derivation is incorrect';
+  END IF;
+  SELECT * INTO v_row FROM public.miranking_global_public_lists('recent',100)
+  WHERE id='f1240000-0000-4000-8000-000000000201'::uuid;
+  IF v_row.id IS NULL OR v_row.owned_by_me IS DISTINCT FROM false
+     OR v_row.liked_by_me IS DISTINCT FROM false OR v_row.likes_count <> 1 THEN
+    RAISE EXCEPTION 'authenticated public list projection lost like count or viewer state';
+  END IF;
+  IF to_jsonb(v_row) ? 'token' OR to_jsonb(v_row) ? 'user_id' THEN
+    RAISE EXCEPTION 'authenticated public-list projection leaked token or owner UUID';
+  END IF;
+  SELECT * INTO v_row FROM public.miranking_get_shared_list('pr1-list-link-token-20261217-1');
+  IF v_row.list_id IS NULL OR v_row.is_owner IS DISTINCT FROM false
+     OR v_row.title <> 'Fixture link list' OR to_jsonb(v_row) ? 'token' OR to_jsonb(v_row) ? 'user_id' THEN
+    RAISE EXCEPTION 'authenticated shared-list projection was invalid or exposed internal fields';
   END IF;
 
   SELECT * INTO v_row FROM public.miranking_toggle_global_review_reaction(
@@ -256,8 +385,22 @@ BEGIN
 
   PERFORM pg_catalog.set_config('request.jwt.claim.sub','f1240000-0000-4000-8000-000000000001',true);
   PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"f1240000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+  SELECT * INTO v_row FROM public.miranking_global_public_lists('recent',100)
+  WHERE id='f1240000-0000-4000-8000-000000000201'::uuid;
+  IF v_row.owned_by_me IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'public list RPC did not identify its authenticated owner';
+  END IF;
   SELECT count(*) INTO v_count FROM public.miranking_get_shared_list('pr1-list-private-token-20261217-1');
-  IF v_count <> 1 THEN RAISE EXCEPTION 'owner cannot read their own private list by token'; END IF;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'private list token RPC exposed an owner-only list'; END IF;
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub','f1240000-0000-4000-8000-000000000002',true);
+  PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"f1240000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+  SELECT count(*) INTO v_count FROM public.miranking_get_shared_list('pr1-list-private-token-20261217-1');
+  IF v_count <> 0 THEN RAISE EXCEPTION 'private list token RPC exposed a private list even to its owner'; END IF;
+  SELECT count(*) INTO v_count FROM public.social_lists
+  WHERE id='f1240000-0000-4000-8000-000000000203'::uuid AND user_id='f1240000-0000-4000-8000-000000000002'::uuid;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'owner lost direct access to their private list'; END IF;
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub','f1240000-0000-4000-8000-000000000001',true);
+  PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"f1240000-0000-4000-8000-000000000001","role":"authenticated"}',true);
   BEGIN
     PERFORM 1 FROM public.miranking_set_public_list_like('f1240000-0000-4000-8000-000000000201'::uuid,true);
     RAISE EXCEPTION 'owner unexpectedly liked their own list';
@@ -266,6 +409,11 @@ BEGIN
 
   PERFORM pg_catalog.set_config('request.jwt.claim.sub','f1240000-0000-4000-8000-000000000003',true);
   PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"f1240000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+  BEGIN
+    PERFORM public.miranking_block_user(auth.uid());
+    RAISE EXCEPTION 'block RPC accepted a self-block';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
   PERFORM public.miranking_block_user('f1240000-0000-4000-8000-000000000002'::uuid);
   IF NOT EXISTS (SELECT 1 FROM public.miranking_get_my_blocks()
       WHERE blocked_id='f1240000-0000-4000-8000-000000000002'::uuid) THEN
@@ -295,6 +443,47 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.miranking_public_global_podium(10)
       WHERE username='pr1fx1c8a_author_b' AND opinion_count=2) THEN
     RAISE EXCEPTION 'unblocked approved reviews did not return to Podium';
+  END IF;
+
+  -- The other user can also create the block; visibility filters are symmetric.
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub','f1240000-0000-4000-8000-000000000002',true);
+  PERFORM pg_catalog.set_config('request.jwt.claims','{"sub":"f1240000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+  PERFORM public.miranking_block_user('f1240000-0000-4000-8000-000000000001'::uuid);
+  SELECT count(*) INTO v_count FROM public.miranking_public_global_reviews(ARRAY['fixture-ranking-1c8a00'],100);
+  IF v_count <> 1 THEN RAISE EXCEPTION 'reverse-direction block did not hide the other author opinion'; END IF;
+  IF EXISTS (SELECT 1 FROM public.miranking_public_global_podium(10)
+      WHERE username='pr1fx1c8a_author_a') THEN
+    RAISE EXCEPTION 'reverse-direction block did not hide the other author from Podium';
+  END IF;
+  SELECT * INTO v_row FROM public.miranking_global_anime_ranking(1,200)
+  WHERE saga_id='fixture-ranking-1c8a00';
+  IF v_row.votes <> 1 THEN RAISE EXCEPTION 'blocked user ratings still affect this viewer ranking'; END IF;
+  SELECT count(*) INTO v_count FROM public.miranking_global_public_lists('recent',100)
+  WHERE id='f1240000-0000-4000-8000-000000000201'::uuid;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'reverse-direction block did not hide the public list'; END IF;
+  SELECT count(*) INTO v_count FROM public.miranking_get_shared_list('pr1-list-public-token-20261217-1');
+  IF v_count <> 0 THEN RAISE EXCEPTION 'reverse-direction block did not hide the shared public list'; END IF;
+  BEGIN
+    PERFORM 1 FROM public.miranking_set_public_list_like('f1240000-0000-4000-8000-000000000201'::uuid,true);
+    RAISE EXCEPTION 'list like unexpectedly crossed a reverse-direction block';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM 1 FROM public.miranking_toggle_global_review_reaction(
+      'f1240000-0000-4000-8000-000000000101'::uuid,'like'
+    );
+    RAISE EXCEPTION 'review reaction unexpectedly crossed a reverse-direction block';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM public.miranking_unblock_user('f1240000-0000-4000-8000-000000000001'::uuid);
+  SELECT count(*) INTO v_count FROM public.miranking_public_global_reviews(ARRAY['fixture-ranking-1c8a00'],100);
+  IF v_count <> 2 THEN RAISE EXCEPTION 'unblock did not restore approved opinions'; END IF;
+  SELECT count(*) INTO v_count FROM public.miranking_global_public_lists('recent',100)
+  WHERE id='f1240000-0000-4000-8000-000000000201'::uuid;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'unblock did not restore public list visibility'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.miranking_public_global_podium(10)
+      WHERE username='pr1fx1c8a_author_a' AND opinion_count=9) THEN
+    RAISE EXCEPTION 'unblock did not restore the author to Podium';
   END IF;
 END
 $authenticated_checks$;

@@ -13,6 +13,7 @@ DECLARE
   v_role oid;
   v_table regclass;
   v_writes boolean;
+  v_shared_result text;
 BEGIN
   IF (SELECT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit
       FROM pg_catalog.pg_roles WHERE oid=v_reader) THEN
@@ -91,8 +92,20 @@ BEGIN
      OR has_table_privilege('authenticated','public.social_list_likes','TRUNCATE') THEN
     RAISE EXCEPTION 'application roles retain a table-wide TRUNCATE privilege';
   END IF;
-  IF NOT has_table_privilege('anon','public.social_lists','SELECT') THEN
-    RAISE EXCEPTION 'public list table read grant was removed unexpectedly';
+  IF has_table_privilege('anon','public.social_lists','SELECT') THEN
+    RAISE EXCEPTION 'anon retains direct SELECT on social_lists';
+  END IF;
+  IF has_table_privilege('authenticated','public.social_review_likes','INSERT')
+     OR has_table_privilege('authenticated','public.social_review_likes','UPDATE')
+     OR has_table_privilege('authenticated','public.social_review_likes','DELETE')
+     OR has_table_privilege('authenticated','public.social_review_dislikes','INSERT')
+     OR has_table_privilege('authenticated','public.social_review_dislikes','UPDATE')
+     OR has_table_privilege('authenticated','public.social_review_dislikes','DELETE') THEN
+    RAISE EXCEPTION 'authenticated can bypass the serialized reaction RPC';
+  END IF;
+  IF NOT has_table_privilege('authenticated','public.social_review_likes','SELECT')
+     OR NOT has_table_privilege('authenticated','public.social_review_dislikes','SELECT') THEN
+    RAISE EXCEPTION 'authenticated lost direct reaction reads required for its own rows';
   END IF;
   IF has_table_privilege('anon','public.profiles','INSERT')
      OR has_table_privilege('anon','public.profiles','UPDATE')
@@ -197,23 +210,32 @@ BEGIN
     END LOOP;
   END LOOP;
 
-  -- miranking_get_shared_list selects a composite social_lists row. The reader
-  -- role therefore needs SELECT on every live column; a new ungranted column
-  -- must fail this check instead of silently broadening the role.
-  IF EXISTS (
-    SELECT 1
-    FROM pg_catalog.pg_attribute a
-    JOIN pg_catalog.pg_class c ON c.oid=a.attrelid
-    JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-    WHERE n.nspname='public' AND c.relname='social_lists'
-      AND a.attnum>0 AND NOT a.attisdropped
-      AND NOT has_column_privilege(v_lists_reader,c.oid,a.attname,'SELECT')
-  ) THEN RAISE EXCEPTION 'shared-list reader lacks SELECT on a composite-row column'; END IF;
+  -- The shared-list function must project columns; a whole social_lists row
+  -- would require SELECT on every present and future column.
+  IF NOT has_column_privilege(v_lists_reader,'public.social_lists','token','SELECT')
+     OR NOT has_column_privilege(v_lists_reader,'public.social_lists','user_id','SELECT')
+     OR NOT has_column_privilege(v_lists_reader,'public.social_lists','items','SELECT')
+     OR has_column_privilege(v_lists_reader,'public.social_lists','updated_at','SELECT') THEN
+    RAISE EXCEPTION 'shared-list reader column privileges are not minimal';
+  END IF;
+  v_shared_result := pg_catalog.pg_get_function_result('public.miranking_get_shared_list(text)'::regprocedure);
+  IF v_shared_result ILIKE '%SETOF social_lists%'
+     OR v_shared_result ILIKE '%token%'
+     OR v_shared_result ILIKE '%user_id%' THEN
+    RAISE EXCEPTION 'shared-list RPC exposes a composite row, token, or user ID: %',v_shared_result;
+  END IF;
   IF has_column_privilege(v_lists_reader,'public.profiles','bio','SELECT')
      OR has_column_privilege(v_lists_reader,'public.profiles','hidden_gems','SELECT')
      OR has_column_privilege(v_lists_reader,'public.profiles','last_viewed_at','SELECT')
      OR has_column_privilege(v_lists_reader,'public.profiles','terms_accepted_at','SELECT') THEN
     RAISE EXCEPTION 'public-list reader can access private profile columns';
+  END IF;
+  IF has_schema_privilege(v_reader,'public','CREATE')
+     OR has_schema_privilege(v_reactor,'public','CREATE')
+     OR has_schema_privilege(v_blocker,'public','CREATE')
+     OR has_schema_privilege(v_lists_reader,'public','CREATE')
+     OR has_schema_privilege(v_list_reactor,'public','CREATE') THEN
+    RAISE EXCEPTION 'a dedicated RPC role can create objects in the exposed schema';
   END IF;
 
   IF EXISTS (
@@ -243,6 +265,16 @@ BEGIN
       AND policyname='miranking_public_reviews_reader_profiles'
       AND qual LIKE '%social_scores%'
   ) THEN RAISE EXCEPTION 'eligible ranking profiles are hidden from the reader RPC role'; END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_index ix
+    JOIN pg_catalog.pg_class t ON t.oid=ix.indrelid
+    JOIN pg_catalog.pg_class i ON i.oid=ix.indexrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
+    WHERE n.nspname='public' AND t.relname='social_reviews'
+      AND i.relname='social_reviews_user_saga_unique' AND ix.indisunique
+      AND pg_catalog.pg_get_indexdef(i.oid) ILIKE '%(user_id, saga_id)%'
+  ) THEN RAISE EXCEPTION 'review editor uniqueness contract is missing'; END IF;
 
   FOREACH v_fn IN ARRAY ARRAY[
     'public.miranking_global_anime_ranking(integer,integer)'::regprocedure::oid,

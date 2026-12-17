@@ -36,6 +36,7 @@ const fn={
   canShow:extractFunction('socialCanDisplayGlobalReviews'),
   badge:extractFunction('socialGlobalBadgeHtml'),
   animeCurrent:extractFunction('socialIsCurrentGlobalAnimeRequest'),
+  animeRetry:extractFunction('socialRetryGlobalAnime'),
   podiumCurrent:extractFunction('socialIsCurrentGlobalPodiumRequest'),
   updateReaction:extractFunction('socialUpdateGlobalReactionButton'),
   reactionToggle:extractFunction('socialToggleGlobalReaction'),
@@ -72,6 +73,7 @@ function makeRuntime(options={}){
     document:{
       addEventListener(type,handler){documentListeners[type]=handler},
       getElementById(id){return id==='mirUserCorner'?loginButton:null},
+      querySelectorAll(selector){return String(selector).includes('data-global-like=')?[contextLikeBtn]:String(selector).includes('data-global-dislike=')?[contextDislikeBtn]:[]},
       querySelector(selector){return String(selector).includes('data-global-like=')?contextLikeBtn:String(selector).includes('data-global-dislike=')?contextDislikeBtn:null}
     },
     sb:options.sb||null,session:options.session||null,socialCache:options.cache||{blocked:[]},
@@ -90,7 +92,7 @@ function makeRuntime(options={}){
     ensureSupabaseClient:()=>{const c=options.ensureClient?options.ensureClient(context):context.sb;if(!c)throw new Error('client missing');context.sb=c;return c}
   });
   let code='let socialBlocksRequestId=0;let socialGlobalAnimeRequestId=0;let socialGlobalPodiumRequestId=0;let mr120GlobalListRows=[],mr120GlobalListRequestId=0;';
-  code+='\n'+[fn.ensure,fn.rows,fn.canShow,fn.animeCurrent,fn.podiumCurrent,fn.updateReaction,fn.reactionToggle,fn.toggleLike,fn.toggleDislike,fn.badge,fn.blocks,fn.painter,fn.anime,fn.podium,fn.listEvents,fn.listRows,fn.listError,fn.lists].join('\n');
+  code+='\n'+[fn.ensure,fn.rows,fn.canShow,fn.animeCurrent,fn.animeRetry,fn.podiumCurrent,fn.updateReaction,fn.reactionToggle,fn.toggleLike,fn.toggleDislike,fn.badge,fn.blocks,fn.painter,fn.anime,fn.podium,fn.listEvents,fn.listRows,fn.listError,fn.lists].join('\n');
   code+='\nthis.api={socialLoadBlocks,socialGlobalReadRows,socialCanDisplayGlobalReviews,socialGlobalBadgeHtml,socialUpdateGlobalReactionButton,socialToggleGlobalReaction,socialToggleLike,socialToggleDislike,socialPaintGlobalAnime,socialRenderAnimeRankingGlobal,socialRetryGlobalAnime,socialRenderGlobalPodium,mr120InitUIEvents,mr120GlobalListsFromResponse,mr120LoadGlobalLists};';
   vm.runInContext(code,context,{filename:'production-global-functions.js'});
   return{context,anime,lists,podium,wrap,logs,documentListeners,likeBtn:contextLikeBtn,dislikeBtn:contextDislikeBtn,loginButton};
@@ -161,8 +163,8 @@ test('el botón Reintentar de listas recupera sb y registra un único delegado',
 });
 
 test('listas públicas conservan permisos visuales anónimos, de propietario y otros autenticados',async()=>{
-  const row={id:'list',title:'Pública',user_id:'owner',items:[],likes_count:0};
   for(const item of [{session:null,disabled:true},{session:{user:{id:'owner'}},disabled:true},{session:{user:{id:'other'}},disabled:false}]){
+    const row={id:'list',title:'Pública',owned_by_me:item.session?.user?.id==='owner',items:[],likes_count:0};
     const runtime=makeRuntime({session:item.session,sb:makeClient({rpc:async()=>({data:[row],error:null})}).client});
     await runtime.context.api.mr120LoadGlobalLists();
     const button=runtime.lists.innerHTML.match(/<button[^>]*data-mr120-global-like="list"[^>]*>/);
@@ -268,6 +270,20 @@ test('opiniones con error técnico se recuperan mediante Reintentar',async()=>{
   assert.equal(client.calls.rpc.filter(x=>x.name==='miranking_global_anime_ranking').length,2);
 });
 
+test('Reintentar opiniones inicializa Supabase si sb todavía no existe',async()=>{
+  let ready=false,initializations=0;
+  const client=makeClient({rpc:name=>name==='miranking_global_anime_ranking'?rank():{data:[review('author','review-1')],error:null}});
+  const runtime=makeRuntime({ensureClient:()=>{initializations++;if(!ready)throw new Error('client not ready yet');return client.client}});
+  await runtime.context.api.socialRenderAnimeRankingGlobal('');
+  assert.match(runtime.anime.innerHTML,/No se pudo conectar con el ranking global/);
+  assert.equal(client.calls.rpc.length,0);
+  ready=true;
+  await runtime.context.api.socialRetryGlobalAnime();
+  assert.match(runtime.anime.innerHTML,/Opinion pública de prueba/);
+  assert.equal(initializations,2);
+  assert.deepEqual(client.calls.rpc.map(x=>x.name),['miranking_global_anime_ranking','miranking_public_global_reviews']);
+});
+
 test('fallos auxiliares de reacciones conservan opiniones y muestran conteos independientes',async()=>{
   const client=makeClient({rpc:name=>{
     if(name==='miranking_global_anime_ranking')return rank();
@@ -338,6 +354,8 @@ test('Podio concurrente conserva la respuesta más reciente',async()=>{
 test('migración limita roles, RLS, moderación, IDs anónimos y funciones RPC',()=>{
   const m=fs.readFileSync(path.join(__dirname,'..','MiRanking_1.124_public_reviews.sql'),'utf8');
   assert.match(m,/NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS/);
+  assert.match(m,/social_reviews_user_saga_unique/);
+  assert.match(m,/information_schema\.columns/);
   assert.match(m,/ALTER POLICY social_reviews_public_read[\s\S]*moderation_status = 'approved'/);
   assert.match(m,/ALTER FUNCTION public\.miranking_global_anime_ranking[\s\S]*OWNER TO miranking_public_reviews_reader/);
   assert.match(m,/REVOKE ALL PRIVILEGES ON TABLE[\s\S]*FROM anon/);
@@ -395,7 +413,9 @@ test('prepara fixtures SQL transaccionales para los flujos sociales protegidos',
     /miranking_set_public_list_like/,
     /miranking_block_user/,
     /miranking_unblock_user/,
-    /SELECT l INTO v_list/,
+    /public_parameter_checks/,
+    /SELECT l\.id,l\.title INTO v_id,v_title/,
+    /PERFORM l FROM public\.social_lists AS l/,
     /public\.social_lists/
   ])assert.match(sql,scenario);
   assert.match(sql,/Reserved fixture identifiers already exist/);
@@ -405,7 +425,8 @@ test('Global público usa RPC; las lecturas sociales directas quedan en flujos a
   for(const name of ['socialRenderAnimeRankingGlobal','socialRenderGlobalPodium','mr120LoadGlobalLists']){
     assert.doesNotMatch(extractFunction(name),/\.from\(/,name+' must not query protected tables directly');
   }
-  assert.match(extractFunction('mr120LoadLists'),/!session\?\.user/);
+  assert.match(extractFunction('mr120LoadLists'),/if\(!viewerId\)/);
+  assert.match(extractFunction('mr120LoadLists'),/if\(!blocks\.ok\)/);
   assert.match(extractFunction('socialLoadFriends'),/!session\?\.user/);
   assert.doesNotMatch(html,/id=["']socialGlobalRank["']/);
   assert.equal((html.match(/function socialRenderGlobalRanking\s*\(/g)||[]).length,1,

@@ -57,6 +57,27 @@ BEGIN
     JOIN pg_catalog.pg_class t ON t.oid=ix.indrelid
     JOIN pg_catalog.pg_class i ON i.oid=ix.indexrelid
     JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
+    WHERE n.nspname='public' AND t.relname='social_lists'
+      AND i.relname='social_lists_token_key' AND ix.indisunique
+  ) THEN
+    RAISE EXCEPTION 'Shared-list tokens must be unique before enabling token lookups.';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_index ix
+    JOIN pg_catalog.pg_class t ON t.oid=ix.indrelid
+    JOIN pg_catalog.pg_class i ON i.oid=ix.indexrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
+    WHERE n.nspname='public' AND t.relname='social_reviews'
+      AND i.relname='social_reviews_user_saga_unique' AND ix.indisunique
+      AND pg_catalog.pg_get_indexdef(i.oid) ILIKE '%(user_id, saga_id)%'
+  ) THEN
+    RAISE EXCEPTION 'One review per user and saga is required by the existing review editor.';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_index ix
+    JOIN pg_catalog.pg_class t ON t.oid=ix.indrelid
+    JOIN pg_catalog.pg_class i ON i.oid=ix.indexrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
     WHERE n.nspname='public' AND t.relname='social_review_likes'
       AND i.relname='social_review_likes_pkey' AND ix.indisunique
   ) OR NOT EXISTS (
@@ -68,6 +89,37 @@ BEGIN
       AND i.relname='social_review_dislikes_pkey' AND ix.indisunique
   ) THEN
     RAISE EXCEPTION 'Reaction table unique keys differ from the inspected schema.';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES
+      ('social_reviews','id'),('social_reviews','user_id'),('social_reviews','saga_id'),
+      ('social_reviews','score'),('social_reviews','text'),('social_reviews','created_at'),
+      ('social_reviews','updated_at'),('social_reviews','moderation_status'),
+      ('profiles','id'),('profiles','username'),('profiles','display_name'),
+      ('profiles','avatar'),('profiles','watched_count'),
+      ('social_scores','user_id'),('social_scores','saga_id'),('social_scores','score'),
+      ('social_review_likes','review_id'),('social_review_likes','user_id'),
+      ('social_review_dislikes','review_id'),('social_review_dislikes','user_id'),
+      ('social_review_replies','id'),('social_review_replies','review_id'),
+      ('social_review_replies','user_id'),('social_review_replies','text'),
+      ('social_user_roles','user_id'),('social_user_roles','role'),
+      ('social_blocks','blocker_id'),('social_blocks','blocked_id'),('social_blocks','created_at'),
+      ('friendships','requester_id'),('friendships','receiver_id'),
+      ('social_follows','follower_id'),('social_follows','following_id'),
+      ('social_lists','id'),('social_lists','token'),('social_lists','user_id'),
+      ('social_lists','title'),('social_lists','description'),('social_lists','visibility'),
+      ('social_lists','items'),('social_lists','created_at'),('social_lists','updated_at'),
+      ('social_list_likes','list_id'),('social_list_likes','user_id')
+    ) AS required(table_name,column_name)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM information_schema.columns c
+      WHERE c.table_schema='public'
+        AND c.table_name=required.table_name
+        AND c.column_name=required.column_name
+    )
+  ) THEN
+    RAISE EXCEPTION 'One or more required MiRanking social columns are missing.';
   END IF;
 END
 $preflight$;
@@ -84,7 +136,8 @@ CREATE ROLE miranking_list_reactor
   NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
 
 GRANT USAGE ON SCHEMA public, auth TO miranking_public_reviews_reader, miranking_review_reactor, miranking_block_manager, miranking_public_lists_reader, miranking_list_reactor;
-GRANT EXECUTE ON FUNCTION auth.uid() TO miranking_public_reviews_reader, miranking_review_reactor, miranking_block_manager, miranking_public_lists_reader, miranking_list_reactor;\n\n
+GRANT EXECUTE ON FUNCTION auth.uid() TO miranking_public_reviews_reader, miranking_review_reactor, miranking_block_manager, miranking_public_lists_reader, miranking_list_reactor;
+
 -- Approved reviews are public. Keep the existing policy and owner policies;
 -- restrict only the policy that currently makes every status visible to auth.
 ALTER POLICY social_reviews_public_read ON public.social_reviews
@@ -97,25 +150,18 @@ CREATE POLICY social_reviews_select_own
 
 -- Keep existing policy objects while limiting related data for non-owners.
 ALTER POLICY social_review_likes_public_read ON public.social_review_likes
-  USING (
-    user_id = auth.uid()
-    OR EXISTS (
-      SELECT 1 FROM public.social_reviews AS r
-      WHERE r.id = social_review_likes.review_id
-        AND r.moderation_status = 'approved'
-    )
-  );
+  USING (user_id = auth.uid());
 
 ALTER POLICY social_dislikes_public_read ON public.social_review_dislikes
   TO authenticated
-  USING (
-    user_id = auth.uid()
-    OR EXISTS (
-      SELECT 1 FROM public.social_reviews AS r
-      WHERE r.id = social_review_dislikes.review_id
-        AND r.moderation_status = 'approved'
-    )
-  );
+  USING (user_id = auth.uid());
+
+-- Reactions are read through aggregate RPCs; clients may inspect their own row
+-- only and must use the serialized RPC for mutations.
+REVOKE INSERT, UPDATE, DELETE ON TABLE
+  public.social_review_likes,
+  public.social_review_dislikes
+FROM authenticated;
 
 ALTER POLICY social_review_replies_public_read ON public.social_review_replies
   USING (
@@ -139,6 +185,7 @@ REVOKE ALL PRIVILEGES ON TABLE
   public.social_blocks,
   public.friendships,
   public.social_follows,
+  public.social_lists,
   public.social_list_likes
 FROM anon;
 REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLE
@@ -158,7 +205,7 @@ FROM anon, authenticated;
 
 
 -- Global public lists also avoid the legacy postgres/BYPASSRLS RPC owner.
-GRANT SELECT (id, token, user_id, title, description, visibility, items, created_at, updated_at)
+GRANT SELECT (id, token, user_id, title, description, visibility, items, created_at)
   ON public.social_lists TO miranking_public_lists_reader;
 GRANT SELECT (id, username, display_name, avatar)
   ON public.profiles TO miranking_public_lists_reader;
@@ -170,12 +217,12 @@ CREATE POLICY miranking_public_lists_reader_public_lists
   USING (visibility = 'public');
 CREATE POLICY miranking_public_lists_reader_shared_lists
   ON public.social_lists FOR SELECT TO miranking_public_lists_reader
-  USING (visibility = 'link' OR user_id = auth.uid());
+  USING (visibility = 'link');
 CREATE POLICY miranking_public_lists_reader_profiles
   ON public.profiles FOR SELECT TO miranking_public_lists_reader
   USING (EXISTS (
     SELECT 1 FROM public.social_lists AS l
-    WHERE l.user_id = profiles.id AND l.visibility = 'public'
+    WHERE l.user_id = profiles.id AND l.visibility IN ('public','link')
   ));
 CREATE POLICY miranking_public_lists_reader_likes
   ON public.social_list_likes FOR SELECT TO miranking_public_lists_reader
@@ -183,6 +230,11 @@ CREATE POLICY miranking_public_lists_reader_likes
     SELECT 1 FROM public.social_lists AS l
     WHERE l.id = social_list_likes.list_id AND l.visibility = 'public'
   ));
+GRANT SELECT (blocker_id, blocked_id)
+  ON public.social_blocks TO miranking_public_lists_reader;
+CREATE POLICY miranking_public_lists_reader_blocks
+  ON public.social_blocks FOR SELECT TO miranking_public_lists_reader
+  USING (blocker_id = auth.uid() OR blocked_id = auth.uid());
 
 GRANT SELECT (id, user_id, visibility)
   ON public.social_lists TO miranking_list_reactor;
@@ -215,23 +267,29 @@ CREATE POLICY miranking_list_reactor_likes_delete
       WHERE l.id = social_list_likes.list_id AND l.visibility = 'public'
     )
   );
+GRANT SELECT (blocker_id, blocked_id)
+  ON public.social_blocks TO miranking_list_reactor;
+CREATE POLICY miranking_list_reactor_blocks
+  ON public.social_blocks FOR SELECT TO miranking_list_reactor
+  USING (blocker_id = auth.uid() OR blocked_id = auth.uid());
 
-CREATE OR REPLACE FUNCTION public.miranking_global_public_lists(
+-- Return only the public list fields used by Global. Drop/recreate is required
+-- because the old TABLE result exposed token and owner UUID columns.
+DROP FUNCTION public.miranking_global_public_lists(text, integer);
+CREATE FUNCTION public.miranking_global_public_lists(
   p_sort text DEFAULT 'likes',
   p_limit integer DEFAULT 80
 )
 RETURNS TABLE (
   id uuid,
-  token text,
-  user_id uuid,
   title text,
   description text,
   visibility text,
   items jsonb,
   created_at timestamptz,
-  updated_at timestamptz,
   likes_count bigint,
   liked_by_me boolean,
+  owned_by_me boolean,
   username text,
   display_name text,
   avatar text
@@ -243,16 +301,14 @@ SET search_path = ''
 AS $function$
   SELECT
     l.id,
-    l.token,
-    l.user_id,
     l.title,
     l.description,
     l.visibility,
     coalesce(l.items::jsonb, '[]'::jsonb),
     l.created_at,
-    l.updated_at,
     count(lk.user_id)::bigint,
     coalesce(bool_or(lk.user_id = auth.uid()), false),
+    coalesce(auth.uid() IS NOT NULL AND l.user_id = auth.uid(), false),
     p.username,
     p.display_name,
     p.avatar
@@ -260,6 +316,11 @@ AS $function$
   LEFT JOIN public.social_list_likes AS lk ON lk.list_id = l.id
   LEFT JOIN public.profiles AS p ON p.id = l.user_id
   WHERE l.visibility = 'public'
+    AND (auth.uid() IS NULL OR NOT EXISTS (
+      SELECT 1 FROM public.social_blocks AS b
+      WHERE (b.blocker_id = auth.uid() AND b.blocked_id = l.user_id)
+         OR (b.blocker_id = l.user_id AND b.blocked_id = auth.uid())
+    ))
   GROUP BY l.id, p.id
   ORDER BY
     CASE WHEN lower(coalesce(p_sort, 'likes')) = 'likes' THEN count(lk.user_id) END DESC NULLS LAST,
@@ -268,17 +329,48 @@ AS $function$
 $function$;
 
 
-CREATE OR REPLACE FUNCTION public.miranking_get_shared_list(p_token text)
-RETURNS SETOF public.social_lists
+-- Resolve public/link lists by token without returning author UUIDs, tokens or
+-- the social_lists composite row. Private lists use the owner's direct path.
+DROP FUNCTION public.miranking_get_shared_list(text);
+CREATE FUNCTION public.miranking_get_shared_list(p_token text)
+RETURNS TABLE (
+  list_id uuid,
+  is_owner boolean,
+  title text,
+  description text,
+  visibility text,
+  items jsonb,
+  created_at timestamptz,
+  username text,
+  display_name text,
+  avatar text
+)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
-  SELECT l
+  SELECT
+    CASE WHEN auth.uid() IS NULL THEN NULL::uuid ELSE l.id END,
+    coalesce(auth.uid() IS NOT NULL AND l.user_id = auth.uid(), false),
+    l.title,
+    l.description,
+    l.visibility,
+    coalesce(l.items::jsonb, '[]'::jsonb),
+    l.created_at,
+    p.username,
+    p.display_name,
+    p.avatar
   FROM public.social_lists AS l
-  WHERE l.token = NULLIF(btrim(p_token), '')
-    AND (l.visibility IN ('public','link') OR l.user_id = auth.uid())
+  LEFT JOIN public.profiles AS p ON p.id = l.user_id
+  WHERE length(coalesce(btrim(p_token), '')) BETWEEN 1 AND 128
+    AND l.token = btrim(p_token)
+    AND l.visibility IN ('public','link')
+    AND (auth.uid() IS NULL OR NOT EXISTS (
+      SELECT 1 FROM public.social_blocks AS b
+      WHERE (b.blocker_id = auth.uid() AND b.blocked_id = l.user_id)
+         OR (b.blocker_id = l.user_id AND b.blocked_id = auth.uid())
+    ))
   LIMIT 1;
 $function$;
 
@@ -307,6 +399,13 @@ BEGIN
   END IF;
   IF v_owner = v_viewer THEN
     RAISE EXCEPTION 'You cannot like your own list.' USING ERRCODE = '42501';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.social_blocks AS b
+    WHERE (b.blocker_id = v_viewer AND b.blocked_id = v_owner)
+       OR (b.blocker_id = v_owner AND b.blocked_id = v_viewer)
+  ) THEN
+    RAISE EXCEPTION 'You cannot react to a list across a block.' USING ERRCODE = '42501';
   END IF;
 
   IF coalesce(p_liked, false) THEN
@@ -402,7 +501,7 @@ CREATE POLICY miranking_public_reviews_reader_badges
   );
 CREATE POLICY miranking_public_reviews_reader_my_blocks
   ON public.social_blocks FOR SELECT TO miranking_public_reviews_reader
-  USING (blocker_id = auth.uid());
+  USING (blocker_id = auth.uid() OR blocked_id = auth.uid());
 
 CREATE OR REPLACE FUNCTION public.miranking_global_anime_ranking(p_min_votes integer DEFAULT 1, p_limit integer DEFAULT 50)
  RETURNS TABLE(saga_id text, score numeric, votes bigint)
@@ -416,6 +515,14 @@ WITH eligible_users AS (
     FROM public.social_scores AS s
     WHERE s.score IS NOT NULL
       AND s.score > 0
+      AND (
+        auth.uid() IS NULL
+        OR NOT EXISTS (
+          SELECT 1 FROM public.social_blocks AS b
+          WHERE (b.blocker_id = auth.uid() AND b.blocked_id = s.user_id)
+             OR (b.blocker_id = s.user_id AND b.blocked_id = auth.uid())
+        )
+      )
     GROUP BY s.user_id
     HAVING COUNT(DISTINCT s.saga_id) >= 10
 ),
@@ -602,7 +709,7 @@ CREATE POLICY miranking_review_reactor_approved_reviews
   USING (moderation_status = 'approved');
 CREATE POLICY miranking_review_reactor_my_blocks
   ON public.social_blocks FOR SELECT TO miranking_review_reactor
-  USING (blocker_id = auth.uid());
+  USING (blocker_id = auth.uid() OR blocked_id = auth.uid());
 CREATE POLICY miranking_review_reactor_likes_read
   ON public.social_review_likes FOR SELECT TO miranking_review_reactor
   USING (
@@ -787,6 +894,8 @@ DECLARE
   v_dislike_stats jsonb := '{}'::jsonb;
   v_likes_available boolean := true;
   v_dislikes_available boolean := true;
+  v_like_error_state text;
+  v_dislike_error_state text;
 BEGIN
   IF p_saga_ids IS NULL
      OR cardinality(p_saga_ids) < 1
@@ -815,7 +924,8 @@ BEGIN
           v_viewer IS NULL
           OR NOT EXISTS (
             SELECT 1 FROM public.social_blocks AS b
-            WHERE b.blocker_id = v_viewer AND b.blocked_id = r.user_id
+            WHERE (b.blocker_id = v_viewer AND b.blocked_id = r.user_id)
+               OR (b.blocker_id = r.user_id AND b.blocked_id = v_viewer)
           )
         )
       ORDER BY r.created_at DESC, r.id
@@ -835,7 +945,9 @@ BEGIN
     )
     INTO v_like_stats
     FROM counts AS c;
-  EXCEPTION WHEN insufficient_privilege THEN
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_like_error_state = RETURNED_SQLSTATE;
+    RAISE WARNING 'MiRanking public review like aggregate failed (SQLSTATE %)', v_like_error_state;
     v_likes_available := false;
     v_like_stats := '{}'::jsonb;
   END;
@@ -850,7 +962,8 @@ BEGIN
           v_viewer IS NULL
           OR NOT EXISTS (
             SELECT 1 FROM public.social_blocks AS b
-            WHERE b.blocker_id = v_viewer AND b.blocked_id = r.user_id
+            WHERE (b.blocker_id = v_viewer AND b.blocked_id = r.user_id)
+               OR (b.blocker_id = r.user_id AND b.blocked_id = v_viewer)
           )
         )
       ORDER BY r.created_at DESC, r.id
@@ -870,7 +983,9 @@ BEGIN
     )
     INTO v_dislike_stats
     FROM counts AS c;
-  EXCEPTION WHEN insufficient_privilege THEN
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_dislike_error_state = RETURNED_SQLSTATE;
+    RAISE WARNING 'MiRanking public review dislike aggregate failed (SQLSTATE %)', v_dislike_error_state;
     v_dislikes_available := false;
     v_dislike_stats := '{}'::jsonb;
   END;
@@ -885,7 +1000,8 @@ BEGIN
         v_viewer IS NULL
         OR NOT EXISTS (
           SELECT 1 FROM public.social_blocks AS b
-          WHERE b.blocker_id = v_viewer AND b.blocked_id = r.user_id
+          WHERE (b.blocker_id = v_viewer AND b.blocked_id = r.user_id)
+             OR (b.blocker_id = r.user_id AND b.blocked_id = v_viewer)
         )
       )
     ORDER BY r.created_at DESC, r.id
@@ -976,7 +1092,8 @@ BEGIN
     WHERE r.moderation_status = 'approved'
       AND (v_viewer IS NULL OR NOT EXISTS (
         SELECT 1 FROM public.social_blocks AS b
-        WHERE b.blocker_id = v_viewer AND b.blocked_id = r.user_id
+        WHERE (b.blocker_id = v_viewer AND b.blocked_id = r.user_id)
+           OR (b.blocker_id = r.user_id AND b.blocked_id = v_viewer)
       ))
     GROUP BY r.user_id
   )
@@ -1026,7 +1143,8 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM public.social_blocks AS b
-    WHERE b.blocker_id = v_viewer AND b.blocked_id = v_author
+    WHERE (b.blocker_id = v_viewer AND b.blocked_id = v_author)
+       OR (b.blocker_id = v_author AND b.blocked_id = v_viewer)
   ) THEN
     RAISE EXCEPTION 'No se puede reaccionar a una opinión de un usuario bloqueado.'
       USING ERRCODE = '42501';
