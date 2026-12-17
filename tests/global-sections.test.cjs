@@ -341,7 +341,8 @@ test('migración limita roles, RLS, moderación, IDs anónimos y funciones RPC',
   assert.match(m,/ALTER POLICY social_reviews_public_read[\s\S]*moderation_status = 'approved'/);
   assert.match(m,/ALTER FUNCTION public\.miranking_global_anime_ranking[\s\S]*OWNER TO miranking_public_reviews_reader/);
   assert.match(m,/REVOKE ALL PRIVILEGES ON TABLE[\s\S]*FROM anon/);
-  assert.match(m,/social_scores FOR SELECT TO miranking_public_reviews_reader[\s\S]*USING \(true\)/);\n  assert.match(m,/CREATE POLICY miranking_public_reviews_reader_profiles[\s\S]*moderation_status = 'approved'[\s\S]*OR EXISTS[\s\S]*s\\.score IS NOT NULL[\s\S]*COUNT\\(DISTINCT s\\.saga_id\\) >= 10/);
+  assert.match(m,/social_scores FOR SELECT TO miranking_public_reviews_reader[\s\S]*USING \(true\)/);
+  assert.match(m,/CREATE POLICY miranking_public_reviews_reader_profiles[\s\S]*moderation_status = 'approved'[\s\S]*OR EXISTS[\s\S]*s\.score IS NOT NULL[\s\S]*COUNT\(DISTINCT s\.saga_id\) >= 10/);
   assert.match(m,/CREATE POLICY social_reviews_select_own[\s\S]*user_id = auth\.uid\(\)/);
   assert.match(m,/CASE WHEN v_viewer IS NULL THEN NULL::uuid ELSE v\.id END/);
   assert.match(m,/CASE WHEN v_viewer IS NULL THEN NULL::uuid ELSE v\.user_id END/);
@@ -354,9 +355,14 @@ test('migración limita roles, RLS, moderación, IDs anónimos y funciones RPC',
   assert.match(m,/miranking_list_reactor_likes_insert/);
   assert.match(m,/CREATE ROLE miranking_block_manager[\s\S]*NOBYPASSRLS/);
   assert.equal((m.match(/GRANT CREATE ON SCHEMA public TO/g)||[]).length,1);
+  assert.match(m,/GRANT CREATE ON SCHEMA public TO[\s\S]*?REVOKE CREATE ON SCHEMA public FROM/);
   assert.match(m,/ALTER FUNCTION public\.miranking_global_public_lists[\s\S]*OWNER TO miranking_public_lists_reader/);
   assert.match(m,/ALTER FUNCTION public\.miranking_set_public_list_like[\s\S]*OWNER TO miranking_list_reactor/);
-  assert.match(m,/GRANT EXECUTE ON FUNCTION public\.miranking_public_global_reviews[\s\S]*TO anon, authenticated/);\n  const createGrant=m.indexOf('GRANT CREATE ON SCHEMA public TO'),firstOwnerChange=m.indexOf('ALTER FUNCTION public.miranking_global_anime_ranking'),createRevoke=m.indexOf('REVOKE CREATE ON SCHEMA public FROM'),commit=m.lastIndexOf('COMMIT;');\n  assert.ok(createGrant>=0&&firstOwnerChange>createGrant&&createRevoke>firstOwnerChange&&commit>createRevoke,'temporary schema CREATE ends before transaction commit');\n  const permissionSql=fs.readFileSync(path.join(__dirname,'public-reviews-permissions.sql'),'utf8');\n  assert.match(permissionSql,/has_schema_privilege\\(v_reader,'public','CREATE'\\)[\\s\\S]*dedicated RPC role retains CREATE on public/);
+  assert.match(m,/GRANT EXECUTE ON FUNCTION public\.miranking_public_global_reviews[\s\S]*TO anon, authenticated/);
+  const createGrant=m.indexOf('GRANT CREATE ON SCHEMA public TO'),firstOwnerChange=m.indexOf('ALTER FUNCTION public.miranking_global_anime_ranking'),createRevoke=m.indexOf('REVOKE CREATE ON SCHEMA public FROM'),commit=m.lastIndexOf('COMMIT;');
+  assert.ok(createGrant>=0&&firstOwnerChange>createGrant&&createRevoke>firstOwnerChange&&commit>createRevoke,'temporary schema CREATE ends before transaction commit');
+  const permissionSql=fs.readFileSync(path.join(__dirname,'public-reviews-permissions.sql'),'utf8');
+  assert.match(permissionSql,/has_schema_privilege\(v_reader,'public','CREATE'\)[\s\S]*dedicated RPC role retains CREATE on public/);
   assert.doesNotMatch(m,/GRANT\s+(?:SELECT|ALL)[^;]*\bTO anon\b/i);
   assert.doesNotMatch(m,/OWNER TO (?:postgres|service_role)/i);
   assert.doesNotMatch(m,/\bTO service_role\b/i);
@@ -370,6 +376,41 @@ test('incluye prueba SQL de catálogos para base aislada',()=>{
   assert.match(sql,/miranking_public_reviews_reader/);assert.match(sql,/miranking_review_reactor/);
   assert.match(sql,/miranking_global_anime_ranking\(integer,integer\)/);
   assert.match(sql,/TRUNCATE/);
+});
+
+test('prepara fixtures SQL transaccionales para los flujos sociales protegidos',()=>{
+  const sql=fs.readFileSync(path.join(__dirname,'public-reviews-functional.sql'),'utf8');
+  assert.match(sql,/BEGIN;[\s\S]*ROLLBACK;/);
+  for(const scenario of [
+    /SET LOCAL ROLE anon/,
+    /pending.*rejected|rejected.*pending/i,
+    /request.jwt.claim.sub/,
+    /miranking_public_global_reviews/,
+    /miranking_global_anime_ranking/,
+    /miranking_public_global_podium/,
+    /badge_rank/,
+    /like_count.*dislike_count/,
+    /miranking_get_shared_list/,
+    /miranking_global_public_lists/,
+    /miranking_set_public_list_like/,
+    /miranking_block_user/,
+    /miranking_unblock_user/,
+    /SELECT l INTO v_list/,
+    /public\.social_lists/
+  ])assert.match(sql,scenario);
+  assert.match(sql,/Reserved fixture identifiers already exist/);
+});
+
+test('Global público usa RPC; las lecturas sociales directas quedan en flujos autenticados',()=>{
+  for(const name of ['socialRenderAnimeRankingGlobal','socialRenderGlobalPodium','mr120LoadGlobalLists']){
+    assert.doesNotMatch(extractFunction(name),/\.from\(/,name+' must not query protected tables directly');
+  }
+  assert.match(extractFunction('mr120LoadLists'),/!session\?\.user/);
+  assert.match(extractFunction('socialLoadFriends'),/!session\?\.user/);
+  assert.doesNotMatch(html,/id=["']socialGlobalRank["']/);
+  assert.equal((html.match(/function socialRenderGlobalRanking\s*\(/g)||[]).length,1,
+    'legacy direct-profile ranking function is currently unreferenced');
+  assert.equal((html.match(/socialRenderGlobalRanking\s*\(/g)||[]).length,1);
 });
 
 test('_redirects no tiene reglas activas ni catch-all y existe 404 personalizado',()=>{

@@ -10,28 +10,30 @@ DECLARE
   v_lists_reader oid := 'miranking_public_lists_reader'::regrole;
   v_list_reactor oid := 'miranking_list_reactor'::regrole;
   v_fn oid;
+  v_role oid;
+  v_table regclass;
+  v_writes boolean;
 BEGIN
-  IF (SELECT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole
+  IF (SELECT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit
       FROM pg_catalog.pg_roles WHERE oid=v_reader) THEN
     RAISE EXCEPTION 'reader role has excessive role attributes';
   END IF;
-  IF (SELECT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole
+  IF (SELECT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit
       FROM pg_catalog.pg_roles WHERE oid=v_reactor) THEN
     RAISE EXCEPTION 'reactor role has excessive role attributes';
   END IF;
-  IF (SELECT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole
+  IF (SELECT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit
       FROM pg_catalog.pg_roles WHERE oid=v_blocker) THEN
     RAISE EXCEPTION 'block manager role has excessive role attributes';
   END IF;
-  IF (SELECT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole
+  IF (SELECT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit
       FROM pg_catalog.pg_roles WHERE oid=v_lists_reader) THEN
     RAISE EXCEPTION 'public list reader role has excessive role attributes';
   END IF;
-  IF (SELECT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole
+  IF (SELECT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit
       FROM pg_catalog.pg_roles WHERE oid=v_list_reactor) THEN
     RAISE EXCEPTION 'list reactor role has excessive role attributes';
   END IF;
-
   IF has_schema_privilege(v_reader,'public','CREATE')
      OR has_schema_privilege(v_reactor,'public','CREATE')
      OR has_schema_privilege(v_blocker,'public','CREATE')
@@ -39,6 +41,17 @@ BEGIN
      OR has_schema_privilege(v_list_reactor,'public','CREATE') THEN
     RAISE EXCEPTION 'dedicated RPC role retains CREATE on public';
   END IF;
+
+  -- SECURITY DEFINER owners must remain separate from protected table owners,
+  -- otherwise table ownership could bypass row policies.
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public'
+      AND c.relname IN ('social_reviews','profiles','social_scores','social_review_likes','social_review_dislikes','social_review_replies','social_user_roles','social_blocks','friendships','social_follows','social_lists','social_list_likes')
+      AND c.relowner IN (v_reader,v_reactor,v_blocker,v_lists_reader,v_list_reactor)
+  ) THEN RAISE EXCEPTION 'a SECURITY DEFINER role owns a protected table'; END IF;
+
   IF has_table_privilege('anon','public.social_reviews','SELECT')
      OR has_table_privilege('anon','public.profiles','SELECT')
      OR has_table_privilege('anon','public.social_review_likes','SELECT')
@@ -96,6 +109,13 @@ BEGIN
      OR NOT has_function_privilege('anon','public.miranking_get_shared_list(text)','EXECUTE') THEN
     RAISE EXCEPTION 'anon is missing a public read RPC grant';
   END IF;
+  IF NOT has_function_privilege('authenticated','public.miranking_global_anime_ranking(integer,integer)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.miranking_public_global_reviews(text[],integer)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.miranking_public_global_podium(integer)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.miranking_global_public_lists(text,integer)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.miranking_get_shared_list(text)','EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated is missing a public read RPC grant';
+  END IF;
   IF has_function_privilege('anon','public.miranking_toggle_global_review_reaction(uuid,text)','EXECUTE')
      OR has_function_privilege('anon','public.miranking_get_my_blocks()','EXECUTE')
      OR has_function_privilege('anon','public.miranking_block_user(uuid)','EXECUTE')
@@ -140,6 +160,60 @@ BEGIN
      OR has_table_privilege(v_reactor,'public.social_reviews','UPDATE')
      OR has_table_privilege(v_reactor,'public.social_reviews','DELETE') THEN
     RAISE EXCEPTION 'reactor role has access outside reaction writes';
+  END IF;
+
+  -- No dedicated owner may TRUNCATE. DML is limited to the capability each
+  -- role implements; no role receives UPDATE privileges through these RPCs.
+  FOREACH v_role IN ARRAY ARRAY[v_reader,v_reactor,v_blocker,v_lists_reader,v_list_reactor] LOOP
+    FOREACH v_table IN ARRAY ARRAY[
+      'public.social_reviews'::regclass,'public.profiles'::regclass,'public.social_scores'::regclass,
+      'public.social_review_likes'::regclass,'public.social_review_dislikes'::regclass,
+      'public.social_review_replies'::regclass,'public.social_user_roles'::regclass,
+      'public.social_blocks'::regclass,'public.friendships'::regclass,'public.social_follows'::regclass,
+      'public.social_lists'::regclass,'public.social_list_likes'::regclass
+    ] LOOP
+      IF has_table_privilege(v_role,v_table,'TRUNCATE') THEN
+        RAISE EXCEPTION 'dedicated RPC role can TRUNCATE %',v_table;
+      END IF;
+      v_writes := has_table_privilege(v_role,v_table,'INSERT')
+        OR has_table_privilege(v_role,v_table,'UPDATE')
+        OR has_table_privilege(v_role,v_table,'DELETE');
+      IF v_role IN (v_reader,v_lists_reader) AND v_writes THEN
+        RAISE EXCEPTION 'read-only role can modify %',v_table;
+      ELSIF v_role=v_reactor AND v_table NOT IN ('public.social_review_likes'::regclass,'public.social_review_dislikes'::regclass) AND v_writes THEN
+        RAISE EXCEPTION 'review reactor can modify unrelated table %',v_table;
+      ELSIF v_role=v_reactor AND has_table_privilege(v_role,v_table,'UPDATE') THEN
+        RAISE EXCEPTION 'review reactor can UPDATE %',v_table;
+      ELSIF v_role=v_blocker AND v_table NOT IN ('public.social_blocks'::regclass,'public.friendships'::regclass,'public.social_follows'::regclass) AND v_writes THEN
+        RAISE EXCEPTION 'block manager can modify unrelated table %',v_table;
+      ELSIF v_role=v_blocker AND (has_table_privilege(v_role,v_table,'UPDATE')
+        OR (v_table<>'public.social_blocks'::regclass AND has_table_privilege(v_role,v_table,'INSERT'))) THEN
+        RAISE EXCEPTION 'block manager has an excessive write privilege on %',v_table;
+      ELSIF v_role=v_list_reactor AND v_table<>'public.social_list_likes'::regclass AND v_writes THEN
+        RAISE EXCEPTION 'list reactor can modify unrelated table %',v_table;
+      ELSIF v_role=v_list_reactor AND has_table_privilege(v_role,v_table,'UPDATE') THEN
+        RAISE EXCEPTION 'list reactor can UPDATE %',v_table;
+      END IF;
+    END LOOP;
+  END LOOP;
+
+  -- miranking_get_shared_list selects a composite social_lists row. The reader
+  -- role therefore needs SELECT on every live column; a new ungranted column
+  -- must fail this check instead of silently broadening the role.
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_attribute a
+    JOIN pg_catalog.pg_class c ON c.oid=a.attrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname='social_lists'
+      AND a.attnum>0 AND NOT a.attisdropped
+      AND NOT has_column_privilege(v_lists_reader,c.oid,a.attname,'SELECT')
+  ) THEN RAISE EXCEPTION 'shared-list reader lacks SELECT on a composite-row column'; END IF;
+  IF has_column_privilege(v_lists_reader,'public.profiles','bio','SELECT')
+     OR has_column_privilege(v_lists_reader,'public.profiles','hidden_gems','SELECT')
+     OR has_column_privilege(v_lists_reader,'public.profiles','last_viewed_at','SELECT')
+     OR has_column_privilege(v_lists_reader,'public.profiles','terms_accepted_at','SELECT') THEN
+    RAISE EXCEPTION 'public-list reader can access private profile columns';
   END IF;
 
   IF EXISTS (
