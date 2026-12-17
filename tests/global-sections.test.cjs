@@ -253,14 +253,14 @@ test('opiniones vacías son distintas de error técnico y respuesta malformada',
 test('opiniones con error técnico se recuperan mediante Reintentar',async()=>{
   let attempts=0;
   const client=makeClient({rpc:name=>{
-    if(name==='miranking_global_anime_ranking')return rank();
+    if(name==='miranking_global_anime_ranking')return{data:[...rank().data,{saga_id:'naruto',score:90,votes:1}],error:null};
     if(name==='miranking_public_global_reviews')return ++attempts===1?{data:null,error:new Error('temporary')}:{data:[review('author','review-1')],error:null};
     return{data:[],error:null};
   }});
   const runtime=makeRuntime({sb:client.client});
   await runtime.context.api.socialRenderAnimeRankingGlobal('frieren');
   assert.match(runtime.anime.innerHTML,/No se pudieron cargar las opiniones temporalmente/);
-  assert.match(runtime.anime.innerHTML,/data-social-global-retry/);
+  assert.equal((runtime.anime.innerHTML.match(/data-social-global-retry/g)||[]).length,1);
   assert.match(html,/const retry=e\.target\.closest\('\[data-social-global-retry\]'\)[\s\S]*?socialRetryGlobalAnime\(\)/);
   await runtime.context.api.socialRetryGlobalAnime();
   assert.match(runtime.anime.innerHTML,/Opinion pública de prueba/);
@@ -355,7 +355,7 @@ test('migración limita roles, RLS, moderación, IDs anónimos y funciones RPC',
   assert.match(m,/CREATE ROLE miranking_block_manager[\s\S]*NOBYPASSRLS/);
   assert.match(m,/ALTER FUNCTION public\.miranking_global_public_lists[\s\S]*OWNER TO miranking_public_lists_reader/);
   assert.match(m,/ALTER FUNCTION public\.miranking_set_public_list_like[\s\S]*OWNER TO miranking_list_reactor/);
-  assert.match(m,/GRANT EXECUTE ON FUNCTION public\.miranking_public_global_reviews[\s\S]*TO anon, authenticated/);
+  assert.match(m,/GRANT EXECUTE ON FUNCTION public\.miranking_public_global_reviews[\s\S]*TO anon, authenticated/);\n  const createGrant=m.indexOf('GRANT CREATE ON SCHEMA public TO'),firstOwnerChange=m.indexOf('ALTER FUNCTION public.miranking_global_anime_ranking'),createRevoke=m.indexOf('REVOKE CREATE ON SCHEMA public FROM'),commit=m.lastIndexOf('COMMIT;');\n  assert.ok(createGrant>=0&&firstOwnerChange>createGrant&&createRevoke>firstOwnerChange&&commit>createRevoke,'temporary schema CREATE ends before transaction commit');\n  const permissionSql=fs.readFileSync(path.join(__dirname,'public-reviews-permissions.sql'),'utf8');\n  assert.match(permissionSql,/has_schema_privilege\\(v_reader,'public','CREATE'\\)[\\s\\S]*dedicated RPC role retains CREATE on public/);
   assert.doesNotMatch(m,/GRANT\s+(?:SELECT|ALL)[^;]*\bTO anon\b/i);
   assert.doesNotMatch(m,/OWNER TO (?:postgres|service_role)/i);
   assert.doesNotMatch(m,/\bTO service_role\b/i);

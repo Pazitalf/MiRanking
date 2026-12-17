@@ -84,7 +84,7 @@ CREATE ROLE miranking_list_reactor
   NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
 
 GRANT USAGE ON SCHEMA public, auth TO miranking_public_reviews_reader, miranking_review_reactor, miranking_block_manager, miranking_public_lists_reader, miranking_list_reactor;
-GRANT EXECUTE ON FUNCTION auth.uid() TO miranking_public_reviews_reader, miranking_review_reactor, miranking_block_manager, miranking_public_lists_reader, miranking_list_reactor;
+GRANT EXECUTE ON FUNCTION auth.uid() TO miranking_public_reviews_reader, miranking_review_reactor, miranking_block_manager, miranking_public_lists_reader, miranking_list_reactor;\n\n-- PostgreSQL requires the prospective function owner to have CREATE on the\n-- containing schema during ALTER FUNCTION OWNER. The migration revokes this\n-- temporary privilege from every dedicated role before COMMIT.\nGRANT CREATE ON SCHEMA public TO miranking_public_reviews_reader, miranking_review_reactor, miranking_block_manager, miranking_public_lists_reader, miranking_list_reactor;
 
 -- Approved reviews are public. Keep the existing policy and owner policies;
 -- restrict only the policy that currently makes every status visible to auth.

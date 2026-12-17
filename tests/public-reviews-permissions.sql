@@ -32,6 +32,13 @@ BEGIN
     RAISE EXCEPTION 'list reactor role has excessive role attributes';
   END IF;
 
+  IF has_schema_privilege(v_reader,'public','CREATE')
+     OR has_schema_privilege(v_reactor,'public','CREATE')
+     OR has_schema_privilege(v_blocker,'public','CREATE')
+     OR has_schema_privilege(v_lists_reader,'public','CREATE')
+     OR has_schema_privilege(v_list_reactor,'public','CREATE') THEN
+    RAISE EXCEPTION 'dedicated RPC role retains CREATE on public';
+  END IF;
   IF has_table_privilege('anon','public.social_reviews','SELECT')
      OR has_table_privilege('anon','public.profiles','SELECT')
      OR has_table_privilege('anon','public.social_review_likes','SELECT')
