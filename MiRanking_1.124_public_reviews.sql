@@ -790,8 +790,14 @@ CREATE POLICY miranking_block_manager_blocks_delete
 CREATE POLICY miranking_block_manager_friendships_delete
   ON public.friendships FOR DELETE TO miranking_block_manager
   USING (requester_id = auth.uid() OR receiver_id = auth.uid());
+CREATE POLICY miranking_block_manager_friendships_read
+  ON public.friendships FOR SELECT TO miranking_block_manager
+  USING (requester_id = auth.uid() OR receiver_id = auth.uid());
 CREATE POLICY miranking_block_manager_follows_delete
   ON public.social_follows FOR DELETE TO miranking_block_manager
+  USING (follower_id = auth.uid() OR following_id = auth.uid());
+CREATE POLICY miranking_block_manager_follows_read
+  ON public.social_follows FOR SELECT TO miranking_block_manager
   USING (follower_id = auth.uid() OR following_id = auth.uid());
 
 CREATE OR REPLACE FUNCTION public.miranking_get_my_blocks()

@@ -265,6 +265,19 @@ BEGIN
       AND policyname='miranking_public_reviews_reader_profiles'
       AND qual LIKE '%social_scores%'
   ) THEN RAISE EXCEPTION 'eligible ranking profiles are hidden from the reader RPC role'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policies
+    WHERE schemaname='public' AND tablename='friendships'
+      AND policyname='miranking_block_manager_friendships_read'
+      AND roles @> ARRAY['miranking_block_manager']::name[]
+      AND qual LIKE '%auth.uid%'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policies
+    WHERE schemaname='public' AND tablename='social_follows'
+      AND policyname='miranking_block_manager_follows_read'
+      AND roles @> ARRAY['miranking_block_manager']::name[]
+      AND qual LIKE '%auth.uid%'
+  ) THEN RAISE EXCEPTION 'block manager cannot inspect only relationships involving the caller'; END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_index ix
