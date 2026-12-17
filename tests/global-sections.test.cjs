@@ -341,7 +341,7 @@ test('migración limita roles, RLS, moderación, IDs anónimos y funciones RPC',
   assert.match(m,/ALTER POLICY social_reviews_public_read[\s\S]*moderation_status = 'approved'/);
   assert.match(m,/ALTER FUNCTION public\.miranking_global_anime_ranking[\s\S]*OWNER TO miranking_public_reviews_reader/);
   assert.match(m,/REVOKE ALL PRIVILEGES ON TABLE[\s\S]*FROM anon/);
-  assert.match(m,/social_scores FOR SELECT TO miranking_public_reviews_reader[\s\S]*USING \(true\)/);
+  assert.match(m,/social_scores FOR SELECT TO miranking_public_reviews_reader[\s\S]*USING \(true\)/);\n  assert.match(m,/CREATE POLICY miranking_public_reviews_reader_profiles[\s\S]*moderation_status = 'approved'[\s\S]*OR EXISTS[\s\S]*s\\.score IS NOT NULL[\s\S]*COUNT\\(DISTINCT s\\.saga_id\\) >= 10/);
   assert.match(m,/CREATE POLICY social_reviews_select_own[\s\S]*user_id = auth\.uid\(\)/);
   assert.match(m,/CASE WHEN v_viewer IS NULL THEN NULL::uuid ELSE v\.id END/);
   assert.match(m,/CASE WHEN v_viewer IS NULL THEN NULL::uuid ELSE v\.user_id END/);

@@ -358,6 +358,14 @@ CREATE POLICY miranking_public_reviews_reader_profiles
       WHERE r.user_id = profiles.id
         AND r.moderation_status = 'approved'
     )
+    OR EXISTS (
+      SELECT 1 FROM public.social_scores AS s
+      WHERE s.user_id = profiles.id
+        AND s.score IS NOT NULL
+        AND s.score > 0
+      GROUP BY s.user_id
+      HAVING count(DISTINCT s.saga_id) >= 10
+    )
   );
 CREATE POLICY miranking_public_reviews_reader_likes
   ON public.social_review_likes FOR SELECT TO miranking_public_reviews_reader

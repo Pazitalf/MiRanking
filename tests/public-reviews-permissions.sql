@@ -163,6 +163,12 @@ BEGIN
       AND policyname='social_reviews_select_own'
       AND qual LIKE '%auth.uid%'
   ) THEN RAISE EXCEPTION 'owner SELECT policy for private statuses is missing'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policies
+    WHERE schemaname='public' AND tablename='profiles'
+      AND policyname='miranking_public_reviews_reader_profiles'
+      AND qual LIKE '%social_scores%'
+  ) THEN RAISE EXCEPTION 'eligible ranking profiles are hidden from the reader RPC role'; END IF;
 
   FOREACH v_fn IN ARRAY ARRAY[
     'public.miranking_global_anime_ranking(integer,integer)'::regprocedure::oid,
