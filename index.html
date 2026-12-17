@@ -9725,84 +9725,28 @@ let socialProfileSyncErrorMessage='';
     }).join('')||'<div class="social-empty">Todavía no hay críticas.</div>';
   }
 
-  async function socialUpdateGlobalReactionButton(reviewId,type){
-    const btn=document.querySelector(`[data-global-${type}="${CSS.escape(String(reviewId))}"]`);
-    if(!btn||!sb)return;
-    const table=type==='like'?SOCIAL_TABLES.likes:SOCIAL_TABLES.dislikes;
-    const r=await sb.from(table).select('review_id',{count:'exact',head:true}).eq('review_id',reviewId);
-    if(r.error){console.warn('MiRanking social reaction count',r.error);return}
-    const count=Number(r.count)||0;
-    btn.textContent=(type==='like'?'👍 ':'👎 ')+count;
+  function socialUpdateGlobalReactionButton(reviewId,type,state){
+    const btn=document.querySelector('[data-global-'+type+'="'+CSS.escape(String(reviewId))+'"]');
+    if(!btn||!state)return;
+    const isLike=type==='like',available=state[isLike?'likes_available':'dislikes_available']!==false;
+    const count=Number(state[isLike?'like_count':'dislike_count'])||0,active=state[isLike?'liked_by_me':'disliked_by_me']===true;
+    btn.textContent=(isLike?'👍 ':'👎 ')+(available?count:'—');btn.classList.toggle('active',active);
   }
-
-  async function socialToggleLike(reviewId){
-    if(!session?.user){document.getElementById('mirUserCorner')?.click();return}
-    if(!sb)return;
-    const uid=socialUserId();
-    const likeBtn=document.querySelector(`[data-global-like="${CSS.escape(String(reviewId))}"]`);
-    const dislikeBtn=document.querySelector(`[data-global-dislike="${CSS.escape(String(reviewId))}"]`);
-    if(likeBtn)likeBtn.disabled=true;
-    if(dislikeBtn)dislikeBtn.disabled=true;
+  async function socialToggleGlobalReaction(reviewId,type){
+    if(!session?.user){document.getElementById('mirUserCorner')?.click();return false}
+    const id=String(reviewId||'');if(!id||!['like','dislike'].includes(type))return false;
+    const likeBtn=document.querySelector('[data-global-like="'+CSS.escape(id)+'"]'),dislikeBtn=document.querySelector('[data-global-dislike="'+CSS.escape(id)+'"]');
+    if(likeBtn)likeBtn.disabled=true;if(dislikeBtn)dislikeBtn.disabled=true;
     try{
-      const existing=await sb.from(SOCIAL_TABLES.likes).select('review_id').eq('review_id',reviewId).eq('user_id',uid).maybeSingle();
-      if(existing.error)throw existing.error;
-      const willLike=!existing.data;
-      if(willLike){
-        // Una cuenta no puede mantener like y dislike simultáneos en la misma opinión.
-        const removeOpposite=await sb.from(SOCIAL_TABLES.dislikes).delete().eq('review_id',reviewId).eq('user_id',uid);
-        if(removeOpposite.error)throw removeOpposite.error;
-        const insert=await sb.from(SOCIAL_TABLES.likes).insert({review_id:reviewId,user_id:uid});
-        if(insert.error)throw insert.error;
-      }else{
-        const remove=await sb.from(SOCIAL_TABLES.likes).delete().eq('review_id',reviewId).eq('user_id',uid);
-        if(remove.error)throw remove.error;
-      }
-      likeBtn?.classList.toggle('active',willLike);
-      dislikeBtn?.classList.remove('active');
-    }catch(e){
-      console.warn('MiRanking social like',e);
-    }finally{
-      if(likeBtn)likeBtn.disabled=false;
-      if(dislikeBtn)dislikeBtn.disabled=false;
-      await socialUpdateGlobalReactionButton(reviewId,'like');
-      await socialUpdateGlobalReactionButton(reviewId,'dislike');
-    }
+      const client=socialEnsureGlobalSupabaseClient(),result=await client.rpc('miranking_toggle_global_review_reaction',{p_review_id:id,p_reaction:type});
+      if(result?.error)throw result.error;
+      const rows=socialGlobalReadRows(result,'reacciones');if(rows.length!==1)throw new Error('Respuesta no válida al actualizar la reacción.');
+      socialUpdateGlobalReactionButton(id,'like',rows[0]);socialUpdateGlobalReactionButton(id,'dislike',rows[0]);return true;
+    }catch(error){console.warn('MiRanking Global reacción:',error);return false}
+    finally{if(likeBtn)likeBtn.disabled=false;if(dislikeBtn)dislikeBtn.disabled=false}
   }
-
-  async function socialToggleDislike(reviewId){
-    if(!session?.user){document.getElementById('mirUserCorner')?.click();return}
-    if(!sb)return;
-    const uid=socialUserId();
-    const likeBtn=document.querySelector(`[data-global-like="${CSS.escape(String(reviewId))}"]`);
-    const dislikeBtn=document.querySelector(`[data-global-dislike="${CSS.escape(String(reviewId))}"]`);
-    if(likeBtn)likeBtn.disabled=true;
-    if(dislikeBtn)dislikeBtn.disabled=true;
-    try{
-      const existing=await sb.from(SOCIAL_TABLES.dislikes).select('review_id').eq('review_id',reviewId).eq('user_id',uid).maybeSingle();
-      if(existing.error)throw existing.error;
-      const willDislike=!existing.data;
-      if(willDislike){
-        // Una cuenta no puede mantener like y dislike simultáneos en la misma opinión.
-        const removeOpposite=await sb.from(SOCIAL_TABLES.likes).delete().eq('review_id',reviewId).eq('user_id',uid);
-        if(removeOpposite.error)throw removeOpposite.error;
-        const insert=await sb.from(SOCIAL_TABLES.dislikes).insert({review_id:reviewId,user_id:uid});
-        if(insert.error)throw insert.error;
-      }else{
-        const remove=await sb.from(SOCIAL_TABLES.dislikes).delete().eq('review_id',reviewId).eq('user_id',uid);
-        if(remove.error)throw remove.error;
-      }
-      dislikeBtn?.classList.toggle('active',willDislike);
-      likeBtn?.classList.remove('active');
-    }catch(e){
-      console.warn('MiRanking social dislike',e);
-    }finally{
-      if(likeBtn)likeBtn.disabled=false;
-      if(dislikeBtn)dislikeBtn.disabled=false;
-      await socialUpdateGlobalReactionButton(reviewId,'like');
-      await socialUpdateGlobalReactionButton(reviewId,'dislike');
-    }
-  }
-
+  async function socialToggleLike(reviewId){return socialToggleGlobalReaction(reviewId,'like')}
+  async function socialToggleDislike(reviewId){return socialToggleGlobalReaction(reviewId,'dislike')}
   async function socialSendReply(reviewId,text){
     if(!sb||!session?.user||!String(text||'').trim())return;
     const r=await sb.from(SOCIAL_TABLES.replies).insert({review_id:reviewId,user_id:socialUserId(),text:String(text).trim(),updated_at:new Date().toISOString()});
@@ -9984,18 +9928,25 @@ let socialProfileSyncErrorMessage='';
     if(document.querySelector('[data-friends-main].active')?.dataset.friendsMain==='opinions')await socialRenderFriendsOpinions();
   }
   async function socialRenderGlobalPodium(){
-    const wrap=$('socialGlobalPodium');if(!wrap||!sb)return;
-    const rr=await sb.from(SOCIAL_TABLES.reviews).select('user_id,saga_id').limit(10000);
-    if(rr.error){wrap.style.display='block';$('socialPodiumWatched').innerHTML=`<div class="social-empty">${socialEsc(rr.error.message)}</div>`;return}
-    const counts=new Map();
-    for(const x of (rr.data||[])){const uid=String(x.user_id||''),sid=String(x.saga_id||'');if(!uid||!sid)continue;if(!counts.has(uid))counts.set(uid,new Set());counts.get(uid).add(sid)}
-    const ids=[...counts.keys()];let profiles=[];
-    if(ids.length){const pr=await sb.from(SOCIAL_TABLES.profiles).select('id,username,display_name,avatar').in('id',ids);if(!pr.error)profiles=pr.data||[]}
-    const pm=new Map(profiles.map(x=>[x.id,x]));
-    const rows=ids.map(id=>({p:pm.get(id)||{},count:counts.get(id)?.size||0})).sort((a,b)=>b.count-a.count).slice(0,10);
-    $('socialPodiumWatched').innerHTML=rows.length?rows.map((x,i)=>`<div class="social-podium-row"><span>#${i+1}</span>${socialAvatar(x.p)}<div><b>${socialEsc(x.p.display_name||x.p.username||'Usuario')}</b><small>@${socialEsc(x.p.username||'')}</small></div><strong>${x.count}</strong></div>`).join(''):'<div class="social-empty">Todavía no hay usuarios con opiniones.</div>';
-    wrap.style.display='block';
-    requestAnimationFrame(()=>wrap.scrollIntoView({behavior:'smooth',block:'start'}));
+    const requestId=++socialGlobalPodiumRequestId,viewerId=String(session?.user?.id||''),wrap=$('socialGlobalPodium'),body=$('socialPodiumWatched');
+    if(!wrap||!body)return;
+    if(wrap.dataset.mrPodiumRetryBound!=='1'){
+      wrap.dataset.mrPodiumRetryBound='1';
+      wrap.addEventListener('click',event=>{if(event.target.closest('[data-social-global-podium-retry]')){event.preventDefault();event.stopPropagation();socialRenderGlobalPodium()}});
+    }
+    wrap.style.display='block';body.innerHTML='<div class="social-empty">Cargando opiniones…</div>';
+    try{
+      const client=socialEnsureGlobalSupabaseClient(),result=await client.rpc('miranking_public_global_podium',{p_limit:10});
+      if(!socialIsCurrentGlobalPodiumRequest(requestId)||!socialCanDisplayGlobalReviews(!!viewerId,viewerId))return;
+      const rows=socialGlobalReadRows(result,'podio').map(x=>({username:String(x.username||''),display_name:String(x.display_name||''),avatar:String(x.avatar||''),count:Number(x.opinion_count)})).filter(x=>Number.isFinite(x.count)&&x.count>=0);
+      body.innerHTML=rows.length?rows.map((x,i)=>'<div class="social-podium-row"><span>#'+(i+1)+'</span>'+socialAvatar(x)+'<div><b>'+socialEsc(x.display_name||x.username||'Usuario')+'</b><small>@'+socialEsc(x.username)+'</small></div><strong>'+x.count+'</strong></div>').join(''):'<div class="social-empty">Todavía no hay usuarios con opiniones.</div>';
+      if(!socialIsCurrentGlobalPodiumRequest(requestId))return;
+      requestAnimationFrame(()=>wrap.scrollIntoView({behavior:'smooth',block:'start'}));
+    }catch(error){
+      if(!socialIsCurrentGlobalPodiumRequest(requestId))return;
+      console.error('MiRanking Global Podio:',error);
+      body.innerHTML='<div class="social-empty">No se pudo cargar el podio temporalmente.<button type="button" data-social-global-podium-retry>Reintentar</button></div>';
+    }
   }
   async function socialWaitForRankingData(timeout=7000){
     const start=Date.now();
@@ -10013,7 +9964,9 @@ let socialProfileSyncErrorMessage='';
   }
 
   let socialGlobalAnimeRequestId=0;
+  let socialGlobalPodiumRequestId=0;
   function socialIsCurrentGlobalAnimeRequest(requestId){return requestId===socialGlobalAnimeRequestId;}
+  function socialIsCurrentGlobalPodiumRequest(requestId){return requestId===socialGlobalPodiumRequestId;}
   function socialEnsureGlobalSupabaseClient(){
     const client=sb?.rpc?sb:ensureSupabaseClient();
     if(!client?.rpc)throw new Error('El cliente de Supabase no está disponible.');
@@ -10024,174 +9977,80 @@ let socialProfileSyncErrorMessage='';
     if(!Array.isArray(result?.data))throw new Error('Respuesta no válida al consultar '+String(label||'Supabase')+'.');
     return result.data;
   }
-  function socialCanDisplayGlobalReviews(isAuthenticated,blockResult){
-    if(!isAuthenticated)return true;
-    return blockResult?.ok===true&&blockResult.requestId===socialBlocksRequestId&&blockResult.userId===String(session?.user?.id||'');
+  function socialCanDisplayGlobalReviews(isAuthenticated,viewerId){
+    const currentId=String(session?.user?.id||'');
+    return isAuthenticated?String(viewerId||'')!==''&&String(viewerId)===currentId:currentId==='';
   }
-  function socialGlobalBadgeHtml(userId){
-    try{return window.miRankingBadges?.html?.(userId)||''}
-    catch(error){console.warn('MiRanking Global: no se pudieron aplicar insignias',error);return ''}
+  function socialGlobalBadgeHtml(userId,summary){
+    try{
+      if(summary&&window.miRankingBadges?.htmlPublic)return window.miRankingBadges.htmlPublic(summary)||'';
+      return userId?window.miRankingBadges?.html?.(userId)||'':'';
+    }catch(error){console.warn('MiRanking Global: no se pudieron aplicar insignias',error);return ''}
   }
   function socialPaintGlobalAnime(el,ranked,displayName,reviews=[],reviewState={}){
     if(!el)return;
-    const opinionsStatus=reviewState.opinionsStatus||'loaded';
-    const likeCounts=new Map(),dislikeCounts=new Map(),likedByMe=new Set(),dislikedByMe=new Set();
-    for(const x of (reviews||[])){
-      likeCounts.set(x.id,Number(x.likeCount)||0);
-      dislikeCounts.set(x.id,Number(x.dislikeCount)||0);
-      if(x.likedByMe)likedByMe.add(x.id);
-      if(x.dislikedByMe)dislikedByMe.add(x.id);
-    }
-    const canInteract=!!session?.user;
-    const bySaga=new Map();
-    for(const x of (reviews||[])){
-      const key=String(x?.saga_id||'');
-      if(!key)continue;
-      if(!bySaga.has(key))bySaga.set(key,[]);
-      bySaga.get(key).push(x);
-    }
+    const opinionsStatus=reviewState.opinionsStatus||'loaded',canInteract=!!session?.user,bySaga=new Map();
+    for(const x of (reviews||[])){const key=String(x?.saga_id||'');if(!key)continue;if(!bySaga.has(key))bySaga.set(key,[]);bySaga.get(key).push(x)}
     el.innerHTML=ranked.map((x,i)=>{
-      const n=displayName(x.saga_id);
-      const arr=(bySaga.get(String(x.saga_id))||[]).slice().sort((a,b)=>(likeCounts.get(b.id)||0)-(likeCounts.get(a.id)||0)||(new Date(b.created_at)-new Date(a.created_at)));
-      const visible=Math.max(1,Number(socialGlobalExpanded[x.saga_id]||1));
-      const shown=arr.slice(0,visible);
-      const more=arr.length>1?`<div class="social-global-more">${shown.length<arr.length?`<button type="button" data-global-more="${socialEsc(x.saga_id)}">Mostrar 5 más</button>`:''}${visible>1?`<button type="button" data-global-less="${socialEsc(x.saga_id)}">Mostrar menos</button>`:''}</div>`:'';
-      const reviewHtml=shown.length?shown.map(rv=>{const p=rv.profile||{};const lc=reviewState.likesAvailable===false?'—':(likeCounts.get(rv.id)||0),dc=reviewState.dislikesAvailable===false?'—':(dislikeCounts.get(rv.id)||0),liked=likedByMe.has(rv.id),disliked=dislikedByMe.has(rv.id);return `<div class="social-global-review"><div class="social-global-review-head"><div class="social-global-review-user" data-global-review-user="${socialEsc(rv.user_id||'')}">${socialAvatar(p)}<span class="social-global-review-author-name">${socialEsc(p.display_name||p.username||'Usuario')}${socialGlobalBadgeHtml(rv.user_id)}<div class="mr-social-title-host" data-social-title-user="${socialEsc(rv.user_id||'')}"></div></span></div></div><div class="social-global-review-text">${socialEsc(rv.text||'')}</div>${canInteract?`<div class="social-global-review-actions"><button type="button" data-global-like="${socialEsc(rv.id)}" class="${liked?'active':''}">👍 ${lc}</button><button type="button" class="dislike ${disliked?'active':''}" data-global-dislike="${socialEsc(rv.id)}">👎 ${dc}</button><button type="button" data-social-report-review="${socialEsc(rv.id)}">🚩 Reportar</button><button type="button" class="danger" data-social-block-user="${socialEsc(rv.user_id)}">Bloquear</button></div>`:''}</div>`}).join(''):(opinionsStatus==='loading'?'<div class="social-empty" style="margin-top:8px">Cargando opiniones…</div>':opinionsStatus==='blocked'?'<div class="social-empty" style="margin-top:8px">No se pudo verificar el estado de bloqueos; las opiniones se ocultan temporalmente.</div>':opinionsStatus==='error'?'<div class="social-empty" style="margin-top:8px">No se pudieron cargar las opiniones temporalmente.</div>':'<div class="social-empty" style="margin-top:8px">Todavía no hay opiniones para este anime.</div>');
-      return `<article class="social-global-anime-card" data-global-card="${socialEsc(x.saga_id)}"><div class="social-global-anime-head"><div class="social-global-anime-rank">#${i+1}</div><img data-social-cover="${socialEsc(n)}" src="${socialEsc(socialCoverUrl(n))}" alt=""><div class="social-global-anime-title-wrap"><div class="social-global-anime-name">${socialEsc(n)}</div><div class="social-global-anime-meta">${x.votes} voto${x.votes===1?'':'s'}</div></div><div class="social-global-anime-score">${Math.floor(x.score)}</div></div>${reviewHtml}${more}</article>`;
+      const name=displayName(x.saga_id);
+      const arr=(bySaga.get(String(x.saga_id))||[]).slice().sort((a,b)=>(Number(b.like_count)||0)-(Number(a.like_count)||0)||(new Date(b.created_at||0)-new Date(a.created_at||0)));
+      const visible=Math.max(1,Number(socialGlobalExpanded[x.saga_id]||1)),shown=arr.slice(0,visible);
+      const more=arr.length>1?'<div class="social-global-more">'+(shown.length<arr.length?'<button type="button" data-global-more="'+socialEsc(x.saga_id)+'">Mostrar 5 más</button>':'')+(visible>1?'<button type="button" data-global-less="'+socialEsc(x.saga_id)+'">Mostrar menos</button>':'')+'</div>':'';
+      const reviewHtml=shown.length?shown.map(rv=>{
+        const p=rv.profile||{username:rv.username,display_name:rv.display_name,avatar:rv.avatar},authorId=canInteract?String(rv.user_id||''):'',reviewId=canInteract?String(rv.id||''):'';
+        const actions=canInteract&&authorId&&reviewId?'<div class="social-global-review-actions"><button type="button" data-global-like="'+socialEsc(reviewId)+'" class="'+(rv.liked_by_me?'active':'')+'">👍 '+(rv.likes_available===false?'—':Number(rv.like_count)||0)+'</button><button type="button" class="dislike '+(rv.disliked_by_me?'active':'')+'" data-global-dislike="'+socialEsc(reviewId)+'">👎 '+(rv.dislikes_available===false?'—':Number(rv.dislike_count)||0)+'</button><button type="button" data-social-report-review="'+socialEsc(reviewId)+'">🚩 Reportar</button><button type="button" class="danger" data-social-block-user="'+socialEsc(authorId)+'">Bloquear</button></div>':'';
+        return '<div class="social-global-review"><div class="social-global-review-head"><div class="social-global-review-user"'+(authorId?' data-global-review-user="'+socialEsc(authorId)+'"':'')+'>'+socialAvatar(p)+'<span class="social-global-review-author-name">'+socialEsc(p.display_name||p.username||'Usuario')+socialGlobalBadgeHtml(authorId,rv)+(authorId?'<div class="mr-social-title-host" data-social-title-user="'+socialEsc(authorId)+'"></div>':'')+'</span></div></div><div class="social-global-review-text">'+socialEsc(rv.text||'')+'</div>'+actions+'</div>';
+      }).join(''):(opinionsStatus==='loading'?'<div class="social-empty" style="margin-top:8px">Cargando opiniones…</div>':opinionsStatus==='blocked'?'<div class="social-empty" style="margin-top:8px">No se pudo verificar el estado de bloqueos; las opiniones se ocultan temporalmente.</div>':opinionsStatus==='error'?'<div class="social-empty" style="margin-top:8px">No se pudieron cargar las opiniones temporalmente.</div>':'<div class="social-empty" style="margin-top:8px">Todavía no hay opiniones para este anime.</div>');
+      return '<article class="social-global-anime-card" data-global-card="'+socialEsc(x.saga_id)+'"><div class="social-global-anime-head"><div class="social-global-anime-rank">#'+(i+1)+'</div><img data-social-cover="'+socialEsc(name)+'" src="'+socialEsc(socialCoverUrl(name))+'" alt=""><div class="social-global-anime-title-wrap"><div class="social-global-anime-name">'+socialEsc(name)+'</div><div class="social-global-anime-meta">'+x.votes+' voto'+(x.votes===1?'':'s')+'</div></div><div class="social-global-anime-score">'+Math.floor(x.score)+'</div></div>'+reviewHtml+more+'</article>';
     }).join('');
     socialResolveCovers(el);socialDecorateTitles(el);
   }
-
-  
   async function socialRenderAnimeRankingGlobal(q=''){
-    const requestId=++socialGlobalAnimeRequestId;
-    const el=$('socialAnimeRank');
+    const requestId=++socialGlobalAnimeRequestId,el=$('socialAnimeRank');
     if(!el)return;
     const query=String(q||'').trim().toLowerCase();
     let client;
     try{client=socialEnsureGlobalSupabaseClient()}
-    catch(err){
-      console.error('MiRanking Global client:',err);
-      if(socialIsCurrentGlobalAnimeRequest(requestId))el.innerHTML='<div class="social-empty">No se pudo conectar con el ranking global.<button type="button" data-social-global-retry>Reintentar</button></div>';
-      return;
-    }
+    catch(err){console.error('MiRanking Global client:',err);if(socialIsCurrentGlobalAnimeRequest(requestId))el.innerHTML='<div class="social-empty">No se pudo conectar con el ranking global.<button type="button" data-social-global-retry>Reintentar</button></div>';return}
     const minVotes=Math.max(1,Number($('socialAnimeMinVotes')?.value||1));
     el.innerHTML='<div class="social-empty">Cargando ranking global…</div>';
     try{
-      let blockResult=null;
-      if(session?.user)blockResult=await socialLoadBlocks();
-      if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
-      const isAuthenticated=!!session?.user;
-      const blockedIds=new Set(isAuthenticated&&blockResult?.ok===true?(blockResult.blocked||[]).map(String):[]);
+      const viewerId=String(session?.user?.id||''),isAuthenticated=!!viewerId;
       const ranking=await client.rpc('miranking_global_anime_ranking',{p_min_votes:minVotes,p_limit:200});
       if(ranking?.error)throw ranking.error;
-      if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
-      let ranked=socialGlobalReadRows(ranking,'ranking').map(x=>({
-        saga_id:String(x.saga_id||''),score:Number(x.score),votes:Number(x.votes)||0
-      })).filter(x=>socialValidSagaId(x.saga_id)&&Number.isFinite(x.score)).map(x=>({...x,score:Math.floor(x.score)}));
+      if(!socialIsCurrentGlobalAnimeRequest(requestId)||!socialCanDisplayGlobalReviews(isAuthenticated,viewerId))return;
+      let ranked=socialGlobalReadRows(ranking,'ranking').map(x=>({saga_id:String(x.saga_id||''),score:Number(x.score),votes:Number(x.votes)||0})).filter(x=>socialValidSagaId(x.saga_id)&&Number.isFinite(x.score)).map(x=>({...x,score:Math.floor(x.score)}));
       if(query)ranked=ranked.filter(x=>socialSagaName(x.saga_id).toLowerCase().includes(query));
       ranked=ranked.slice(0,50);
-      if(!ranked.length){
-        el.innerHTML='<div class="social-empty">'+(query?'No hay animes puntuados que coincidan.':'Todavía no hay suficientes puntuaciones para mostrar el ranking global.')+'</div>';
-        return;
-      }
+      if(!ranked.length){el.innerHTML='<div class="social-empty">'+(query?'No hay animes puntuados que coincidan.':'Todavía no hay suficientes puntuaciones para mostrar el ranking global.')+'</div>';return}
       const displayName=id=>socialSagaName(id)||String(id||'');
-      socialPaintGlobalAnime(el,ranked,displayName,[],{opinionsStatus:'loading'});
-      let reviews=[];
-      let opinionsStatus=socialCanDisplayGlobalReviews(isAuthenticated,blockResult)?'loaded':'blocked';
-      let likesAvailable=true,dislikesAvailable=true;
-      if(opinionsStatus==='loaded'){
-        try{
-          const ids=ranked.map(x=>String(x.saga_id));
-          const reviewResult=await client.from(SOCIAL_TABLES.reviews).select('id,user_id,saga_id,score,text,created_at').in('saga_id',ids).limit(10000);
-          if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
-          if(!socialCanDisplayGlobalReviews(isAuthenticated,blockResult))opinionsStatus='blocked';
-          else reviews=socialGlobalReadRows(reviewResult,'opiniones').filter(x=>!blockedIds.has(String(x.user_id)));
-        }catch(error){
-          if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
-          opinionsStatus='error';reviews=[];console.error('MiRanking Global opiniones:',error);
-        }
-      }
-      if(opinionsStatus==='blocked')reviews=[];
-      if(reviews.length){
-        const reviewIds=reviews.map(x=>x.id);
-        let likes=[],dislikes=[];
-        try{
-          const likeResult=await client.from(SOCIAL_TABLES.likes).select('review_id,user_id').in('review_id',reviewIds);
-          if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
-          if(!socialCanDisplayGlobalReviews(isAuthenticated,blockResult)){opinionsStatus='blocked';reviews=[];}
-          else likes=socialGlobalReadRows(likeResult,'likes');
-        }catch(error){
-          if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
-          likesAvailable=false;console.error('MiRanking Global likes:',error);
-        }
-        if(reviews.length){
-          try{
-            const dislikeResult=await client.from(SOCIAL_TABLES.dislikes).select('review_id,user_id').in('review_id',reviewIds);
-            if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
-            if(!socialCanDisplayGlobalReviews(isAuthenticated,blockResult)){opinionsStatus='blocked';reviews=[];}
-            else dislikes=socialGlobalReadRows(dislikeResult,'dislikes');
-          }catch(error){
-            if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
-            dislikesAvailable=false;console.error('MiRanking Global dislikes:',error);
-          }
-        }
-        if(reviews.length){
-          const likeCounts=new Map(),dislikeCounts=new Map(),likedByMe=new Set(),dislikedByMe=new Set(),uid=socialUserId();
-          for(const x of likes){likeCounts.set(x.review_id,(likeCounts.get(x.review_id)||0)+1);if(x.user_id===uid)likedByMe.add(x.review_id)}
-          for(const x of dislikes){dislikeCounts.set(x.review_id,(dislikeCounts.get(x.review_id)||0)+1);if(x.user_id===uid)dislikedByMe.add(x.review_id)}
-          const userIds=[...new Set(reviews.map(x=>x.user_id))];
-          let profiles=[];
-          if(userIds.length){
-            try{
-              const profileResult=await client.from(SOCIAL_TABLES.profiles).select('id,username,display_name,avatar,watched_count').in('id',userIds);
-              if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
-              if(!socialCanDisplayGlobalReviews(isAuthenticated,blockResult)){opinionsStatus='blocked';reviews=[];}
-              else profiles=socialGlobalReadRows(profileResult,'perfiles');
-            }catch(error){
-              if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
-              console.warn('MiRanking Global perfiles:',error);
-            }
-          }
-          if(reviews.length){
-            const profileMap=new Map(profiles.map(x=>[x.id,x]));
-            reviews=reviews.map(x=>({...x,likeCount:likesAvailable?likeCounts.get(x.id)||0:0,dislikeCount:dislikesAvailable?dislikeCounts.get(x.id)||0:0,likedByMe:likedByMe.has(x.id),dislikedByMe:dislikedByMe.has(x.id),profile:profileMap.get(x.user_id)||{}}));
-          }
-        }
-      }
-      if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
-      if(!socialCanDisplayGlobalReviews(isAuthenticated,blockResult)){opinionsStatus='blocked';reviews=[];}
-      for(const x of ranked){
-        const sagaId=String(x.saga_id);
-        socialGlobalReviewsCache.set(sagaId,opinionsStatus==='loaded'?(reviews||[]).filter(rv=>String(rv.saga_id)===sagaId):[]);
-      }
-      socialPaintGlobalAnime(el,ranked,displayName,reviews,{opinionsStatus,likesAvailable,dislikesAvailable});
+      let reviews=[],opinionsStatus='loading';
+      socialPaintGlobalAnime(el,ranked,displayName,[],{opinionsStatus});
       try{
-        const ids=[...new Set(reviews.map(rv=>String(rv.user_id||'')).filter(Boolean))];
-        if(ids.length&&window.miRankingBadges){
-          const profilesForBadges=reviews.map(rv=>rv.profile||{}).filter(p=>p.id);
-          await window.miRankingBadges.load(ids,profilesForBadges);
-          if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
-          if(!socialCanDisplayGlobalReviews(isAuthenticated,blockResult)){
-            for(const x of ranked)socialGlobalReviewsCache.set(String(x.saga_id),[]);
-            socialPaintGlobalAnime(el,ranked,displayName,[],{opinionsStatus:'blocked'});
-            return;
-          }
-          el.querySelectorAll('.social-global-review-user[data-global-review-user]').forEach(author=>{
-            const uid=author.dataset.globalReviewUser;
-            if(!uid||author.querySelector('.mr121-badge-row'))return;
-            const html=window.miRankingBadges.html(uid);
-            if(html)author.insertAdjacentHTML('beforeend',html);
-          });
-        }
-      }catch(badgeError){console.warn('MiRanking Global: no se pudieron aplicar insignias',badgeError)}
+          const response=await client.rpc('miranking_public_global_reviews',{p_saga_ids:ranked.map(x=>String(x.saga_id)),p_limit:10000});
+          if(!socialIsCurrentGlobalAnimeRequest(requestId)||!socialCanDisplayGlobalReviews(isAuthenticated,viewerId))return;
+          reviews=socialGlobalReadRows(response,'opiniones').map(x=>({
+              id:isAuthenticated?String(x.review_id||''):'',
+              user_id:isAuthenticated?String(x.author_id||''):'',
+              saga_id:String(x.saga_id||''),score:Number(x.score),text:String(x.review_text||''),created_at:x.published_at,
+              username:x.username||'',display_name:x.display_name||'',avatar:x.avatar||'',
+              profile:{id:isAuthenticated?String(x.author_id||''):'',username:x.username||'',display_name:x.display_name||'',avatar:x.avatar||''},
+              badge_rank:x.badge_rank,badge_creator:x.badge_creator===true,badge_moderator:x.badge_moderator===true,
+              like_count:Number(x.like_count)||0,dislike_count:Number(x.dislike_count)||0,
+              liked_by_me:isAuthenticated&&x.liked_by_me===true,disliked_by_me:isAuthenticated&&x.disliked_by_me===true,
+              likes_available:x.likes_available!==false,dislikes_available:x.dislikes_available!==false
+          })).filter(x=>socialValidSagaId(x.saga_id)&&ranked.some(r=>r.saga_id===x.saga_id));
+          opinionsStatus='loaded';
+        }catch(error){if(!socialIsCurrentGlobalAnimeRequest(requestId))return;opinionsStatus='error';reviews=[];console.error('MiRanking Global opiniones:',error)}
+      if(!socialIsCurrentGlobalAnimeRequest(requestId)||!socialCanDisplayGlobalReviews(isAuthenticated,viewerId))return;
+      for(const x of ranked){const sagaId=String(x.saga_id);socialGlobalReviewsCache.set(sagaId,opinionsStatus==='loaded'?reviews.filter(rv=>String(rv.saga_id)===sagaId):[])}
+      socialPaintGlobalAnime(el,ranked,displayName,reviews,{opinionsStatus});
     }catch(err){
       if(!socialIsCurrentGlobalAnimeRequest(requestId))return;
       console.error('MiRanking Global RPC:',err);
       el.innerHTML='<div class="social-empty">No se pudo cargar el ranking global. Revisá tu conexión y volvé a intentarlo.<button type="button" data-social-global-retry>Reintentar</button></div>';
     }
   }
-
   async function socialRefresh(){
     const el=$('socialAnimeRank');
     if(el)el.innerHTML='<div class="social-empty">Cargando ranking global…</div>';
@@ -10899,6 +10758,16 @@ function mr120InitUIEvents(){ mr120$('socialGlobalListsSort')?.addEventListener(
       if(d.roles?.has('moderator'))parts.push('<span class="mr121-badge mr121-role-moderator" title="Moderador" aria-label="Moderador"><svg class="mr121-role-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6V4Z" fill="currentColor"/></svg></span>');
       return parts.length?`<span class="mr121-badge-row">${parts.join('')}</span>`:'';
     }
+    function publicBadgeHtml(summary={}){
+      const labels={iron:'Hierro',bronze:'Bronce',silver:'Plata',gold:'Oro',platinum:'Platino',diamond:'Diamante',ruby:'Ruby',master:'Maestro'};
+      const key=String(summary.badge_rank||'');
+      if(!Object.prototype.hasOwnProperty.call(labels,key))return '';
+      const label=labels[key],parts=[];
+      parts.push('<span class="mr121-badge mr121-rank-'+key+'" title="Rango '+label+'" aria-label="Rango '+label+'">'+rankMedalSvg(key)+'</span>');
+      if(summary.badge_creator===true)parts.push('<span class="mr121-badge mr121-role-creator" title="Creador de MiRanking" aria-label="Creador de MiRanking"><svg class="mr121-role-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 4 4 4-7 4 7 4-4-2 11H6L4 7Zm2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></span>');
+      if(summary.badge_moderator===true)parts.push('<span class="mr121-badge mr121-role-moderator" title="Moderador" aria-label="Moderador"><svg class="mr121-role-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6V4Z" fill="currentColor"/></svg></span>');
+      return '<span class="mr121-badge-row">'+parts.join('')+'</span>';
+    }
     async function decorateAllBadges(){
       try{
         const uid=String(session?.user?.id||authUser?.id||'');
@@ -10920,7 +10789,7 @@ function mr120InitUIEvents(){ mr120$('socialGlobalListsSort')?.addEventListener(
         }
       }catch(e){console.warn('MiRanking: error al aplicar insignias',e)}
     }
-    window.miRankingBadges={load:loadBadges,html:badgeHtml,rankFor,decorateAll:decorateAllBadges};
+    window.miRankingBadges={load:loadBadges,html:badgeHtml,htmlPublic:publicBadgeHtml,rankFor,decorateAll:decorateAllBadges};
     // Refrescar insignias automáticamente al cargar, sin exigir guardar el perfil.
     Promise.resolve().then(()=>decorateAllBadges());
     window.miRankingBadges.renderOwnProgress=async function(){

@@ -1,4 +1,1 @@
-http://www.miranking.com.ar/* https://miranking.com.ar/:splat 301!
-http://miranking.com.ar/* https://miranking.com.ar/:splat 301!
-https://www.miranking.com.ar/* https://miranking.com.ar/:splat 301!
-/* /404.html 404
+# Domain and protocol redirects are managed outside Pages _redirects.\n# Pages serves the root 404.html for unmatched routes.\n
