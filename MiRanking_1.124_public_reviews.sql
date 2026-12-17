@@ -691,7 +691,7 @@ SELECT
 FROM ranked AS r
 ORDER BY r.score DESC, r.votes DESC, r.saga_id ASC
 LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 200);
-$function$
+$function$;
 
 
 -- The separate reactor role can mutate only the current user's reaction to
